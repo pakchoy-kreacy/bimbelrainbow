@@ -1,0 +1,203 @@
+import {
+  pgTable, pgEnum, serial, integer, text, boolean, date, timestamp, jsonb, unique,
+} from "drizzle-orm/pg-core";
+
+export const roleEnum = pgEnum("role", ["ortu", "tutor", "admin"]);
+export const absensiStatus = pgEnum("absensi_status", ["hadir", "izin", "sakit", "alfa"]);
+export const izinJenis = pgEnum("izin_jenis", ["izin", "sakit"]);
+export const izinStatus = pgEnum("izin_status", ["menunggu", "disetujui", "ditolak"]);
+export const tagihanStatus = pgEnum("tagihan_status", ["belum", "menunggu", "lunas"]);
+export const bayarStatus = pgEnum("bayar_status", ["menunggu", "disetujui", "ditolak"]);
+
+const stamps = {
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+};
+
+export const cabang = pgTable("cabang", {
+  id: serial("id").primaryKey(),
+  nama: text("nama").notNull(),
+  alamat: text("alamat"),
+  whatsapp: text("whatsapp"),
+  qrisUrl: text("qris_url"),
+  ...stamps,
+});
+
+export const users = pgTable("users", {
+  id: serial("id").primaryKey(),
+  cabangId: integer("cabang_id").notNull().references(() => cabang.id),
+  role: roleEnum("role").notNull(),
+  nama: text("nama").notNull(),
+  hp: text("hp").notNull().unique(),
+  whatsapp: text("whatsapp"),
+  pinHash: text("pin_hash"),
+  kodeAktivasi: text("kode_aktivasi"),
+  kodeBerlakuSampai: timestamp("kode_berlaku_sampai"),
+  gagalLogin: integer("gagal_login").default(0).notNull(),
+  terkunciSampai: timestamp("terkunci_sampai"),
+  aktif: boolean("aktif").default(true).notNull(),
+  ...stamps,
+});
+
+export const levels = pgTable("levels", {
+  id: serial("id").primaryKey(),
+  cabangId: integer("cabang_id").notNull().references(() => cabang.id),
+  nama: text("nama").notNull(),
+  urutan: integer("urutan").notNull(),
+  nilaiMin: integer("nilai_min").default(75).notNull(),
+  hadirMin: integer("hadir_min").default(80).notNull(),
+  ...stamps,
+});
+
+export const modul = pgTable("modul", {
+  id: serial("id").primaryKey(),
+  cabangId: integer("cabang_id").notNull().references(() => cabang.id),
+  levelId: integer("level_id").notNull().references(() => levels.id),
+  nama: text("nama").notNull(),
+  urutan: integer("urutan").notNull(),
+  ...stamps,
+});
+
+export const kelas = pgTable("kelas", {
+  id: serial("id").primaryKey(),
+  cabangId: integer("cabang_id").notNull().references(() => cabang.id),
+  nama: text("nama").notNull(),
+  tutorId: integer("tutor_id").notNull().references(() => users.id),
+  levelId: integer("level_id").references(() => levels.id),
+  ...stamps,
+});
+
+export const murid = pgTable("murid", {
+  id: serial("id").primaryKey(),
+  cabangId: integer("cabang_id").notNull().references(() => cabang.id),
+  nama: text("nama").notNull(),
+  tglLahir: date("tgl_lahir"),
+  ortuId: integer("ortu_id").notNull().references(() => users.id),
+  levelId: integer("level_id").references(() => levels.id),
+  aktif: boolean("aktif").default(true).notNull(),
+  ...stamps,
+});
+
+export const kelasMurid = pgTable("kelas_murid", {
+  id: serial("id").primaryKey(),
+  kelasId: integer("kelas_id").notNull().references(() => kelas.id),
+  muridId: integer("murid_id").notNull().references(() => murid.id),
+}, (t) => [unique().on(t.kelasId, t.muridId)]);
+
+export const jadwal = pgTable("jadwal", {
+  id: serial("id").primaryKey(),
+  cabangId: integer("cabang_id").notNull().references(() => cabang.id),
+  kelasId: integer("kelas_id").notNull().references(() => kelas.id),
+  hari: integer("hari").notNull(), // 1=Senin ... 7=Minggu
+  jamMulai: text("jam_mulai").notNull(),
+  jamSelesai: text("jam_selesai").notNull(),
+  ...stamps,
+});
+
+export const kemajuanModul = pgTable("kemajuan_modul", {
+  id: serial("id").primaryKey(),
+  cabangId: integer("cabang_id").notNull().references(() => cabang.id),
+  muridId: integer("murid_id").notNull().references(() => murid.id),
+  modulId: integer("modul_id").notNull().references(() => modul.id),
+  tglSelesai: date("tgl_selesai").notNull(),
+  ...stamps,
+}, (t) => [unique().on(t.muridId, t.modulId)]);
+
+export const tesNilai = pgTable("tes_nilai", {
+  id: serial("id").primaryKey(),
+  cabangId: integer("cabang_id").notNull().references(() => cabang.id),
+  muridId: integer("murid_id").notNull().references(() => murid.id),
+  levelId: integer("level_id").references(() => levels.id),
+  judul: text("judul").notNull(),
+  tanggal: date("tanggal").notNull(),
+  nilai: integer("nilai").notNull(),
+  dicatatOleh: integer("dicatat_oleh").notNull().references(() => users.id),
+  ...stamps,
+});
+
+export const absensi = pgTable("absensi", {
+  id: serial("id").primaryKey(),
+  cabangId: integer("cabang_id").notNull().references(() => cabang.id),
+  muridId: integer("murid_id").notNull().references(() => murid.id),
+  kelasId: integer("kelas_id").notNull().references(() => kelas.id),
+  tanggal: date("tanggal").notNull(),
+  status: absensiStatus("status").notNull(),
+  dicatatOleh: integer("dicatat_oleh").notNull().references(() => users.id),
+  ...stamps,
+}, (t) => [unique().on(t.muridId, t.kelasId, t.tanggal)]);
+
+export const pengajuanIzin = pgTable("pengajuan_izin", {
+  id: serial("id").primaryKey(),
+  cabangId: integer("cabang_id").notNull().references(() => cabang.id),
+  muridId: integer("murid_id").notNull().references(() => murid.id),
+  kelasId: integer("kelas_id").notNull().references(() => kelas.id),
+  tanggal: date("tanggal").notNull(),
+  jenis: izinJenis("jenis").notNull(),
+  alasan: text("alasan").notNull(),
+  status: izinStatus("status").default("menunggu").notNull(),
+  diajukanOleh: integer("diajukan_oleh").notNull().references(() => users.id),
+  diputuskanOleh: integer("diputuskan_oleh").references(() => users.id),
+  diputuskanAt: timestamp("diputuskan_at"),
+  ...stamps,
+});
+
+export const catatanTutor = pgTable("catatan_tutor", {
+  id: serial("id").primaryKey(),
+  cabangId: integer("cabang_id").notNull().references(() => cabang.id),
+  muridId: integer("murid_id").notNull().references(() => murid.id),
+  tutorId: integer("tutor_id").notNull().references(() => users.id),
+  tanggal: date("tanggal").notNull(),
+  isi: text("isi").notNull(),
+  ...stamps,
+});
+
+export const tagihan = pgTable("tagihan", {
+  id: serial("id").primaryKey(),
+  cabangId: integer("cabang_id").notNull().references(() => cabang.id),
+  muridId: integer("murid_id").notNull().references(() => murid.id),
+  periode: text("periode").notNull(), // YYYY-MM
+  jumlah: integer("jumlah").notNull(),
+  jatuhTempo: date("jatuh_tempo").notNull(),
+  status: tagihanStatus("status").default("belum").notNull(),
+  ...stamps,
+}, (t) => [unique().on(t.muridId, t.periode)]);
+
+export const pembayaran = pgTable("pembayaran", {
+  id: serial("id").primaryKey(),
+  cabangId: integer("cabang_id").notNull().references(() => cabang.id),
+  tagihanId: integer("tagihan_id").notNull().references(() => tagihan.id),
+  metode: text("metode").notNull(), // qris | tunai
+  buktiFile: text("bukti_file"),
+  status: bayarStatus("status").default("menunggu").notNull(),
+  catatan: text("catatan"),
+  diverifikasiOleh: integer("diverifikasi_oleh").references(() => users.id),
+  diverifikasiAt: timestamp("diverifikasi_at"),
+  ...stamps,
+});
+
+export const pengumuman = pgTable("pengumuman", {
+  id: serial("id").primaryKey(),
+  cabangId: integer("cabang_id").notNull().references(() => cabang.id),
+  judul: text("judul").notNull(),
+  isi: text("isi").notNull(),
+  kelasId: integer("kelas_id").references(() => kelas.id), // null = semua ortu
+  pembuatId: integer("pembuat_id").notNull().references(() => users.id),
+  ...stamps,
+});
+
+export const pengumumanDibaca = pgTable("pengumuman_dibaca", {
+  id: serial("id").primaryKey(),
+  pengumumanId: integer("pengumuman_id").notNull().references(() => pengumuman.id),
+  userId: integer("user_id").notNull().references(() => users.id),
+}, (t) => [unique().on(t.pengumumanId, t.userId)]);
+
+export const logAudit = pgTable("log_audit", {
+  id: serial("id").primaryKey(),
+  cabangId: integer("cabang_id").notNull().references(() => cabang.id),
+  userId: integer("user_id").references(() => users.id),
+  aksi: text("aksi").notNull(),
+  entitas: text("entitas").notNull(),
+  entitasId: integer("entitas_id"),
+  detail: jsonb("detail"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
