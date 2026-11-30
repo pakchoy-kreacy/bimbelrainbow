@@ -8,7 +8,7 @@ import type { DB } from "@/db";
 import {
   absensi, catatanTutor, jadwal, kelas, kelasMurid, kemajuanModul, levels, logAudit,
   modul, murid, pembayaran, pengajuanIzin, pengumuman, pengumumanDibaca, tagihan,
-  tesNilai, users, kegiatan, galeriFoto, muridLevel,
+  tesNilai, users, kegiatan, galeriFoto, muridLevel, biodataMurid,
 } from "@/db/schema";
 import { hashPin, normalisasiHp, normalNama, validPin, type SessionUser } from "./auth-core";
 
@@ -1189,4 +1189,56 @@ export async function buatSesiStandar(db: DB, u: SessionUser, tutorId: number) {
     n++;
   }
   return n;
+}
+
+// ---------- Biodata anak (sesuai akta) ----------
+
+export type IsiBiodata = {
+  namaLengkap: string; tempatLahir: string; tglLahir: string; jenisKelamin: string;
+  agama?: string | null; anakKe?: number | null; noAkta?: string | null;
+  namaAyah?: string | null; namaIbu?: string | null; pekerjaanAyah?: string | null; pekerjaanIbu?: string | null;
+  hpAyah?: string | null; hpIbu?: string | null; alamat?: string | null; sekolah?: string | null;
+};
+
+/** Biodata hanya untuk orang tua anak itu dan admin (bukan guru). */
+function bolehBiodata(u: SessionUser) {
+  if (u.role === "tutor") throw new AccessError("Biodata hanya untuk orang tua dan admin.");
+}
+
+export async function getBiodata(db: DB, u: SessionUser, muridId: number) {
+  bolehBiodata(u);
+  const m = await getMurid(db, u, muridId);
+  const [b] = await db.select().from(biodataMurid).where(eq(biodataMurid.muridId, m.id));
+  return { murid: m, biodata: b ?? null };
+}
+
+export async function simpanBiodata(db: DB, u: SessionUser, muridId: number, p: IsiBiodata) {
+  bolehBiodata(u);
+  const m = await getMurid(db, u, muridId);
+  const teks = (v?: string | null) => (v ? normalNama(v) : null);
+  const namaLengkap = teks(p.namaLengkap), tempatLahir = teks(p.tempatLahir);
+  if (!namaLengkap || !tempatLahir) throw new RuleError("Nama lengkap dan tempat lahir wajib diisi sesuai akta.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(p.tglLahir) || p.tglLahir > hariIni()) throw new RuleError("Isi tanggal lahir yang benar.");
+  if (p.jenisKelamin !== "L" && p.jenisKelamin !== "P") throw new RuleError("Pilih jenis kelamin.");
+  if (p.anakKe != null && (!Number.isInteger(p.anakKe) || p.anakKe < 1 || p.anakKe > 20)) throw new RuleError("Anak ke- tidak valid.");
+  const nilai = {
+    namaLengkap, tempatLahir, tglLahir: p.tglLahir, jenisKelamin: p.jenisKelamin, agama: teks(p.agama), anakKe: p.anakKe ?? null,
+    noAkta: teks(p.noAkta), namaAyah: teks(p.namaAyah), namaIbu: teks(p.namaIbu), pekerjaanAyah: teks(p.pekerjaanAyah),
+    pekerjaanIbu: teks(p.pekerjaanIbu), hpAyah: p.hpAyah ? normalisasiHp(p.hpAyah) : null, hpIbu: p.hpIbu ? normalisasiHp(p.hpIbu) : null,
+    alamat: p.alamat?.trim() || null, sekolah: teks(p.sekolah), diisiOleh: u.id, updatedAt: new Date(),
+  };
+  await db.insert(biodataMurid).values({ muridId: m.id, ...nilai })
+    .onConflictDoUpdate({ target: biodataMurid.muridId, set: nilai });
+  await db.update(murid).set({ tglLahir: p.tglLahir, updatedAt: new Date() }).where(eq(murid.id, m.id));
+  await audit(db, u, "simpan_biodata", "murid", m.id);
+}
+
+/** Rekap biodata semua murid aktif (admin). */
+export async function rekapBiodata(db: DB, u: SessionUser) {
+  butuhPeran(u, "admin");
+  return db.select({
+    muridId: murid.id, panggilan: murid.nama, sesi: sql<string | null>`(select string_agg(${kelas.nama}, ', ') from ${kelasMurid} join ${kelas} on ${kelas.id} = ${kelasMurid.kelasId} where ${kelasMurid.muridId} = ${murid.id})`,
+    b: biodataMurid,
+  }).from(murid).leftJoin(biodataMurid, eq(biodataMurid.muridId, murid.id))
+    .where(and(eq(murid.cabangId, u.cabangId), eq(murid.aktif, true))).orderBy(asc(murid.nama));
 }

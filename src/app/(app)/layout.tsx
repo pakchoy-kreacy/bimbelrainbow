@@ -11,7 +11,7 @@ import { Ikon3D } from "@/components/ikon3d";
 
 const NAV: Record<string, NavItem[]> = {
   ortu: [
-    { href: "/beranda", label: "Beranda", icon: "rumah", juga: ["/anak", "/spp", "/izin", "/pesan", "/activity", "/galeri"] },
+    { href: "/beranda", label: "Beranda", icon: "rumah", juga: ["/anak", "/spp", "/izin", "/pesan", "/activity", "/galeri", "/biodata"] },
     { href: "/jadwal", label: "Jadwal", icon: "kalender" },
     { href: "/pengumuman", label: "Info", icon: "bel" },
     { href: "/profil", label: "Profil", icon: "orang", juga: ["/panduan", "/tentang"] },

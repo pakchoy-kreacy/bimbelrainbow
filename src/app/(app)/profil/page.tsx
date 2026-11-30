@@ -75,7 +75,8 @@ export default async function Profil() {
           <h2 className="mb-3 font-black">Anak saya</h2>
           <ul className="space-y-2">
             {anak.map((a) => (
-              <li key={a.id}><Link href={`/anak/${a.id}`} className="flex items-center justify-between rounded-2xl bg-bg px-4 py-3 font-black">{a.nama}<span className="text-sm text-primary">Lihat perkembangan</span></Link></li>
+              <li key={a.id}><Link href={`/anak/${a.id}`} className="flex items-center justify-between rounded-2xl bg-bg px-4 py-3 font-black">{a.nama}<span className="text-sm text-primary">Lihat perkembangan</span></Link>
+                <Link href={`/biodata?anak=${a.id}`} className="mt-1 block px-4 text-sm font-black text-primary underline">Biodata {a.nama}</Link></li>
             ))}
           </ul>
         </div>

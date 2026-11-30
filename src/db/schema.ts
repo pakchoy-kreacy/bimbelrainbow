@@ -262,3 +262,26 @@ export const muridLevel = pgTable("murid_level", {
   levelId: integer("level_id").notNull().references(() => levels.id),
   ...stamps,
 }, (t) => [unique().on(t.muridId, t.mapel)]);
+
+/** Biodata anak sesuai akta kelahiran, diisi orang tua; dilihat & direkap admin. */
+export const biodataMurid = pgTable("biodata_murid", {
+  id: serial("id").primaryKey(),
+  muridId: integer("murid_id").notNull().unique().references(() => murid.id, { onDelete: "cascade" }),
+  namaLengkap: text("nama_lengkap").notNull(),
+  tempatLahir: text("tempat_lahir").notNull(),
+  tglLahir: date("tgl_lahir").notNull(),
+  jenisKelamin: text("jenis_kelamin").notNull(), // L | P
+  agama: text("agama"),
+  anakKe: integer("anak_ke"),
+  noAkta: text("no_akta"),
+  namaAyah: text("nama_ayah"),
+  namaIbu: text("nama_ibu"),
+  pekerjaanAyah: text("pekerjaan_ayah"),
+  pekerjaanIbu: text("pekerjaan_ibu"),
+  hpAyah: text("hp_ayah"),
+  hpIbu: text("hp_ibu"),
+  alamat: text("alamat"),
+  sekolah: text("sekolah"),
+  diisiOleh: integer("diisi_oleh").references(() => users.id),
+  ...stamps,
+});

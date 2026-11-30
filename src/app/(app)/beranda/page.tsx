@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { getDb } from "@/db";
-import { jadwalMurid, listMurid, listPengumuman, listTagihan, perkembangan } from "@/lib/data";
+import { getBiodata, jadwalMurid, listMurid, listPengumuman, listTagihan, perkembangan } from "@/lib/data";
 import { pilihAnak, requireUser } from "@/lib/session";
 import { Flash, HARI, Pilih, rupiah, type SP, periodeIndo } from "@/components/ui";
 import { gayaMapel } from "@/components/mapel";
@@ -29,6 +29,7 @@ export default async function Beranda({ searchParams }: { searchParams: SP }) {
     : [null, [], [], []];
 
   const belum = tagihan.filter((t) => t.status === "belum");
+  const bio = aktif ? (await getBiodata(db, u, aktif.id)).biodata : null;
   const infoBaru = info.filter((x) => !x.dibaca).length;
   const { hari, jam } = sekarangJakarta();
   const berikut = jadwal.find((j) => j.hari > hari || (j.hari === hari && j.jamMulai >= jam)) ?? jadwal[0];
@@ -106,6 +107,16 @@ export default async function Beranda({ searchParams }: { searchParams: SP }) {
       </section>
 
       <Pilih anak={anak} aktif={aktif?.id ?? 0} base="/beranda" />
+
+      {aktif && !bio && (
+        <Link href={`/biodata?anak=${aktif.id}`} className="flex items-center gap-3 rounded-[1.6rem] bg-sun p-4 shadow-[0_4px_0_var(--sun-dark)]">
+          <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white/50"><Ikon3D n="catatan" size={34} /></span>
+          <span className="flex-1">
+            <span className="block font-black">Lengkapi biodata {aktif.nama}</span>
+            <span className="text-sm font-bold text-ink/80">Sesuai akta kelahiran · 2 menit</span>
+          </span>
+        </Link>
+      )}
 
       {belum[0] && (
         <Link href={`/spp${q}`} className="flex items-center gap-3 rounded-[1.6rem] bg-pink p-4 text-white shadow-[0_4px_0_#c22d66]">

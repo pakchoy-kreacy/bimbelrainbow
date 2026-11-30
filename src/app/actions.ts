@@ -456,3 +456,22 @@ export async function buatSesiStandarAction(f: FormData) {
     return n ? `${n} sesi dibuat (Sesi 1 sampai Sesi 5). Ganti guru tiap sesi bila perlu.` : "Sesi 1 sampai Sesi 5 sudah ada.";
   });
 }
+
+export async function simpanBiodataAction(f: FormData) {
+  const anak = num(f, "muridId");
+  await jalankan(`/biodata?anak=${anak}`, ["ortu", "admin"], async (u, db) => {
+    const ak = num(f, "anakKe");
+    await d.simpanBiodata(db, u, anak, {
+      namaLengkap: str(f, "namaLengkap"), tempatLahir: str(f, "tempatLahir"), tglLahir: str(f, "tglLahir"),
+      jenisKelamin: str(f, "jenisKelamin"), agama: str(f, "agama"), anakKe: ak > 0 ? ak : null, noAkta: str(f, "noAkta"),
+      namaAyah: str(f, "namaAyah"), namaIbu: str(f, "namaIbu"), pekerjaanAyah: str(f, "pekerjaanAyah"), pekerjaanIbu: str(f, "pekerjaanIbu"),
+      hpAyah: str(f, "hpAyah"), hpIbu: str(f, "hpIbu"), alamat: str(f, "alamat"), sekolah: str(f, "sekolah"),
+    });
+    if (u.role === "ortu") {
+      const { idAdmin } = await import("@/lib/push");
+      const m = await d.getMurid(db, u, anak);
+      await kirimPush(db, await idAdmin(db, u.cabangId), { judul: `Biodata ${m.nama} diisi`, isi: "Cek di menu Murid.", url: "/admin/murid" });
+    }
+    return "Biodata tersimpan. Terima kasih!";
+  });
+}

@@ -462,3 +462,26 @@ describe("sesi panjang & reset PIN", () => {
     expect((await loginOrtu(db, "Gita", "135790")).sesiVersi).toBe(baru);
   });
 });
+
+describe("biodata anak", () => {
+  it("orang tua mengisi biodata anaknya sendiri; admin melihat & merekap; guru dan ortu lain tidak bisa", async () => {
+    const ortu = sess(s.ortus[0]);
+    const anak = s.murid[0];
+    const isi = { namaLengkap: "Aisyah Putri Ramadhani", tempatLahir: "Bekasi", tglLahir: "2019-04-12", jenisKelamin: "P", agama: "Islam", anakKe: 2, namaIbu: "Siti", hpIbu: "+62 812-0000-1111" };
+    await expect(d.simpanBiodata(db, ortu, anak.id, { ...isi, jenisKelamin: "X" })).rejects.toThrow(d.RuleError);
+    await expect(d.simpanBiodata(db, ortu, anak.id, { ...isi, tglLahir: "2099-01-01" })).rejects.toThrow(d.RuleError);
+    await d.simpanBiodata(db, ortu, anak.id, isi);
+    const b = (await d.getBiodata(db, ortu, anak.id)).biodata!;
+    expect(b.namaLengkap).toBe("Aisyah Putri Ramadhani");
+    expect(b.hpIbu).toBe("081200001111");
+    await d.simpanBiodata(db, ortu, anak.id, { ...isi, tempatLahir: "Jakarta" }); // ubah, bukan dobel
+    expect((await d.getBiodata(db, sess(s.admin), anak.id)).biodata?.tempatLahir).toBe("Jakarta");
+    await expect(d.getBiodata(db, sess(s.ortus[1]), anak.id)).rejects.toThrow(d.AccessError);
+    await expect(d.getBiodata(db, sess(s.tutors[0]), anak.id)).rejects.toThrow(d.AccessError);
+    await expect(d.simpanBiodata(db, sess(s.ortus[1]), anak.id, isi)).rejects.toThrow(d.AccessError);
+    const r = await d.rekapBiodata(db, sess(s.admin));
+    expect(r.find((x) => x.muridId === anak.id)?.b?.namaLengkap).toBe("Aisyah Putri Ramadhani");
+    expect(r.filter((x) => x.b).length).toBe(1);
+    await expect(d.rekapBiodata(db, ortu)).rejects.toThrow(d.AccessError);
+  });
+});

@@ -4,7 +4,7 @@ import { PilihFile } from "@/components/pilih-file";
 import { Kirim } from "@/components/kirim";
 import { arsipMuridAction, buatMuridAction, imporAction } from "@/app/actions";
 import { getDb } from "@/db";
-import { listKelas, listMurid } from "@/lib/data";
+import { listKelas, listMurid, rekapBiodata } from "@/lib/data";
 import { requireUser } from "@/lib/session";
 import { PANDUAN_KOLOM } from "@/lib/excel";
 import { Flash, Title, type SP } from "@/components/ui";
@@ -14,7 +14,8 @@ export default async function MuridPage({ searchParams }: { searchParams: SP }) 
   const u = await requireUser("admin");
   const sp = await searchParams;
   const db = getDb();
-  const [murid, kelas] = await Promise.all([listMurid(db, u), listKelas(db, u)]);
+  const [murid, kelas, bio] = await Promise.all([listMurid(db, u), listKelas(db, u), rekapBiodata(db, u)]);
+  const lengkap = new Set(bio.filter((r) => r.b).map((r) => r.muridId));
   return (
     <>
       <Title back="/admin" ikon="anak">Data murid</Title>
@@ -53,12 +54,22 @@ export default async function MuridPage({ searchParams }: { searchParams: SP }) 
         </form>
       </details>
 
+      <section className="card flex items-center gap-3 p-4">
+        <div className="flex-1">
+          <p className="font-black">Biodata (sesuai akta)</p>
+          <p className="text-sm font-semibold text-muted">{lengkap.size} dari {murid.length} sudah diisi orang tua</p>
+        </div>
+        <a href="/api/biodata" className="btn btn-sm shrink-0"><Ikon n="unduh" /> Rekap Excel</a>
+      </section>
       <h2 className="font-black">{murid.length} murid aktif</h2>
       {murid.length === 0 && <p className="card p-4 font-semibold text-muted">Belum ada murid. Mulai dengan impor Excel di atas.</p>}
       <ul className="space-y-2">
         {murid.map((m) => (
           <li key={m.id} className="card flex items-center justify-between gap-2 p-4">
-            <Link href={`/anak/${m.id}`} className="font-extrabold text-primary">{m.nama}</Link>
+            <span className="min-w-0 flex-1">
+              <Link href={`/anak/${m.id}`} className="block font-extrabold text-primary">{m.nama}</Link>
+              <Link href={`/biodata?anak=${m.id}`} className={`text-xs font-black ${lengkap.has(m.id) ? "text-mint" : "text-pink"}`}>{lengkap.has(m.id) ? "Biodata lengkap" : "Biodata belum diisi"}</Link>
+            </span>
             <form action={arsipMuridAction}><input type="hidden" name="id" value={m.id} /><Kirim className="btn btn-sm btn-warn">Arsipkan</Kirim></form>
           </li>
         ))}
