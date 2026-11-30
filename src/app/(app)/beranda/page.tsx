@@ -35,13 +35,13 @@ export default async function Beranda({ searchParams }: { searchParams: SP }) {
   return (
     <>
       <Flash err={sp.err} msg={sp.msg} />
-      <section className="relative overflow-hidden rounded-[1.75rem] bg-sun-soft p-5 pr-28">
+      <section className="relative overflow-hidden rounded-[1.75rem] bg-sun-soft p-5 pr-[7.5rem]">
         <p className="font-bold text-[#8a5a00]">Halo, Ayah Bunda!</p>
         <h1 className="mt-1 text-[1.6rem] font-black leading-tight text-ink">
           {aktif ? `Semangat belajar, ${aktif.nama}!` : "Selamat datang!"}
         </h1>
         <p className="mt-1 text-sm font-semibold text-[#6b5320]">Setiap anak punya keistimewaan dan proses tumbuh yang berbeda.</p>
-        <Image src="/brand/bintang.png" alt="" width={120} height={120} className="absolute -right-2 bottom-0 h-28 w-28 rounded-tl-[2rem]" />
+        <Image src="/brand/bintang.png" alt="" width={120} height={120} className="absolute right-4 top-1/2 h-24 w-24 -translate-y-1/2 rotate-6 rounded-[1.75rem] border-4 border-white" />
       </section>
 
       <Pilih anak={anak} aktif={aktif?.id ?? 0} base="/beranda" />

@@ -2,6 +2,7 @@ import Image from "next/image";
 import { gantiPinAction, keluarAction } from "@/app/actions";
 import { Flash } from "@/components/ui";
 import { requireUser } from "@/lib/session";
+import { PinInput } from "@/components/pin-input";
 
 type SP = Promise<{ err?: string }>;
 
@@ -11,7 +12,7 @@ export default async function GantiPin({ searchParams }: { searchParams: SP }) {
   return (
     <main className="mx-auto min-h-dvh max-w-md space-y-5 px-5 py-8">
       <div className="flex items-center gap-4">
-        <Image src="/brand/bintang.png" alt="" width={72} height={72} className="h-18 w-18 rounded-3xl" />
+        <Image src="/brand/bintang.png" alt="" width={72} height={72} className="h-18 w-18 rounded-3xl border-4 border-white" />
         <div>
           <h1 className="text-2xl font-black text-primary">Buat PIN baru</h1>
           <p className="font-semibold text-muted">
@@ -22,11 +23,11 @@ export default async function GantiPin({ searchParams }: { searchParams: SP }) {
       <Flash err={sp.err} />
       <form action={gantiPinAction} className="card space-y-4 p-5">
         <div><label className="label" htmlFor="pinLama">PIN sekarang</label>
-          <input id="pinLama" name="pinLama" type="password" inputMode="numeric" maxLength={6} required className="input pin" /></div>
+          <PinInput id="pinLama" name="pinLama" /></div>
         <div><label className="label" htmlFor="pinBaru">PIN baru (6 angka)</label>
-          <input id="pinBaru" name="pinBaru" type="password" inputMode="numeric" pattern="\d{6}" maxLength={6} required className="input pin" /></div>
+          <PinInput id="pinBaru" name="pinBaru" pattern="\d{6}" autoComplete="new-password" /></div>
         <div><label className="label" htmlFor="pinBaru2">Ulangi PIN baru</label>
-          <input id="pinBaru2" name="pinBaru2" type="password" inputMode="numeric" pattern="\d{6}" maxLength={6} required className="input pin" /></div>
+          <PinInput id="pinBaru2" name="pinBaru2" pattern="\d{6}" autoComplete="new-password" /></div>
         <button className="btn w-full text-lg">Simpan PIN</button>
       </form>
       <form action={keluarAction}><button className="btn btn-soft w-full">Keluar</button></form>

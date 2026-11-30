@@ -2,14 +2,23 @@ import { aturPinAction, buatAkunAction } from "@/app/actions";
 import { getDb } from "@/db";
 import { listAkun } from "@/lib/data";
 import { requireUser } from "@/lib/session";
-import { Flash, Title, type SP } from "@/components/ui";
+import Link from "next/link";
+import { Flash, Title } from "@/components/ui";
+
+type SP = Promise<{ err?: string; msg?: string; q?: string; peran?: string }>;
 
 const PERAN = { ortu: "Orang tua", tutor: "Guru", admin: "Admin" } as const;
 
 export default async function Akun({ searchParams }: { searchParams: SP }) {
   const u = await requireUser("admin");
   const sp = await searchParams;
-  const akun = await listAkun(getDb(), u);
+  const semua = await listAkun(getDb(), u);
+  const q = (sp.q ?? "").trim().toLowerCase();
+  const peran = sp.peran === "ortu" || sp.peran === "tutor" || sp.peran === "admin" ? sp.peran : "";
+  const akun = semua.filter((a) => (!peran || a.role === peran)
+    && (!q || a.nama.toLowerCase().includes(q) || (a.anak ?? "").toLowerCase().includes(q) || (a.hp ?? "").includes(q)));
+  const jumlah = (r: string) => semua.filter((a) => a.role === r).length;
+  const tautan = (r: string) => `/admin/akun?${new URLSearchParams({ ...(r ? { peran: r } : {}), ...(q ? { q } : {}) })}`;
   return (
     <>
       <Title back="/admin">Akun & PIN</Title>
@@ -29,6 +38,18 @@ export default async function Akun({ searchParams }: { searchParams: SP }) {
           <button className="btn w-full">Buat akun</button>
         </form>
       </details>
+      <form role="search" className="flex gap-2">
+        {peran && <input type="hidden" name="peran" value={peran} />}
+        <input name="q" type="search" defaultValue={sp.q ?? ""} placeholder="Cari nama orang tua, anak, atau guru" aria-label="Cari akun" className="input" />
+        <button className="btn btn-soft !px-4">Cari</button>
+      </form>
+      <div className="flex flex-wrap gap-2" aria-label="Saring peran">
+        {[["", `Semua (${semua.length})`], ["ortu", `Orang tua (${jumlah("ortu")})`], ["tutor", `Guru (${jumlah("tutor")})`], ["admin", `Admin (${jumlah("admin")})`]].map(([r, t]) => (
+          <Link key={r} href={tautan(r)} aria-current={peran === r ? "true" : undefined}
+            className={`btn btn-sm ${peran === r ? "" : "btn-soft"}`}>{t}</Link>
+        ))}
+      </div>
+      {akun.length === 0 && <p className="card p-4 font-semibold text-muted">Tidak ada akun yang cocok{q ? ` dengan "${sp.q}"` : ""}.</p>}
       <ul className="space-y-3">
         {akun.map((a) => (
           <li key={a.id} className="card space-y-3 p-4">

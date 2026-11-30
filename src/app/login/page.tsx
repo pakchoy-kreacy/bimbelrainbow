@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { loginAction } from "@/app/actions";
 import { Flash } from "@/components/ui";
 import { InstallButton } from "@/components/install-button";
+import { PinInput } from "@/components/pin-input";
 import { getUser, homeFor } from "@/lib/session";
 import { getDb } from "@/db";
 import { namaStafLogin } from "@/lib/auth-core";
@@ -57,8 +58,7 @@ export default async function Login({ searchParams }: { searchParams: SP }) {
           </div>
           <div>
             <label className="label" htmlFor="pin">PIN</label>
-            <input id="pin" name="pin" type="password" inputMode="numeric" pattern="\d{5,6}" maxLength={6} required
-              autoComplete="current-password" className="input pin" />
+            <PinInput id="pin" name="pin" />
           </div>
           <button className="btn w-full text-lg">Masuk</button>
           <p className="text-center text-sm font-semibold text-muted">
