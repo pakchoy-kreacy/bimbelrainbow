@@ -1,6 +1,7 @@
 "use client";
 import Image from "next/image";
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 
 type BIPEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 const KUNCI = "rk-pasang-ditutup";
@@ -15,6 +16,7 @@ export function InstallBanner() {
   const [evt, setEvt] = useState<BIPEvent | null>(null);
   const [ios, setIos] = useState(false);
   const [langkah, setLangkah] = useState(false);
+  const path = usePathname();
 
   useEffect(() => {
     const standalone = window.matchMedia("(display-mode: standalone)").matches
@@ -47,7 +49,8 @@ export function InstallBanner() {
     if (outcome === "accepted") setBuka(false);
   };
 
-  if (!buka) return null;
+  // Halaman masuk sudah punya tombol pasang sendiri; jangan tutupi formulirnya.
+  if (!buka || path === "/login" || path === "/ganti-pin") return null;
   return (
     <div role="dialog" aria-modal="false" aria-labelledby="pasang-judul"
       className="fixed inset-x-3 bottom-[calc(max(env(safe-area-inset-bottom),0.75rem)+4.75rem)] z-30 mx-auto max-w-[34rem] animate-[naik_.35s_cubic-bezier(.2,.9,.25,1.2)_both] rounded-[1.75rem] bg-white p-4 text-ink shadow-[0_18px_40px_-12px_rgb(27_38_71/0.45)] ring-1 ring-black/5">

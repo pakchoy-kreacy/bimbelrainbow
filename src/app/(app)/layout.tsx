@@ -14,20 +14,20 @@ const NAV: Record<string, NavItem[]> = {
     { href: "/beranda", label: "Beranda", icon: "rumah" },
     { href: "/jadwal", label: "Jadwal", icon: "kalender" },
     { href: "/pengumuman", label: "Info", icon: "bel" },
-    { href: "/profil", label: "Profil", icon: "orang" },
+    { href: "/profil", label: "Profil", icon: "orang", juga: ["/panduan"] },
   ],
   tutor: [
     { href: "/tutor", label: "Kelas", icon: "sekolah" },
     { href: "/persetujuan", label: "Izin", icon: "catatan" },
     { href: "/pengumuman", label: "Info", icon: "toa" },
-    { href: "/profil", label: "Profil", icon: "orang" },
+    { href: "/profil", label: "Profil", icon: "orang", juga: ["/panduan"] },
   ],
   admin: [
     { href: "/admin", label: "Dasbor", icon: "grafik" },
     { href: "/admin/kelas", label: "Kelas", icon: "sekolah" },
     { href: "/admin/murid", label: "Murid", icon: "anak" },
     { href: "/admin/tagihan", label: "SPP", icon: "uang" },
-    { href: "/profil", label: "Lainnya", icon: "lainnya" },
+    { href: "/profil", label: "Lainnya", icon: "lainnya", juga: ["/admin/akun", "/admin/pengaturan", "/admin/verifikasi", "/persetujuan", "/pengumuman", "/panduan"] },
   ],
 };
 

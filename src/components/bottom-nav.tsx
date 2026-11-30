@@ -3,14 +3,15 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Ikon3D, type NamaIkon3D } from "./ikon3d";
 
-export type NavItem = { href: string; label: string; icon: NamaIkon3D };
+export type NavItem = { href: string; label: string; icon: NamaIkon3D; juga?: string[] };
 
 /** Navigasi bawah mengambang; tab aktif terangkat dengan latar biru muda, tab lain sedikit pudar. */
 export function BottomNav({ items }: { items: NavItem[] }) {
   const path = usePathname();
   // Menu aktif = yang alamatnya paling panjang cocok (agar /admin/akun tidak menyalakan Dasbor /admin).
-  const aktif = items.filter((i) => path === i.href || path.startsWith(i.href + "/"))
-    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  const cocok = (h: string) => path === h || path.startsWith(h + "/");
+  const aktif = items.flatMap((i) => [i.href, ...(i.juga ?? [])].filter(cocok).map((h) => ({ href: i.href, panjang: h.length })))
+    .sort((a, b) => b.panjang - a.panjang)[0]?.href;
   return (
     <nav className="fixed inset-x-3 bottom-[max(env(safe-area-inset-bottom),0.75rem)] z-20 mx-auto max-w-[34rem] rounded-[1.75rem] bg-white/95 p-1.5 shadow-[0_10px_30px_-8px_rgb(27_38_71/0.35)] backdrop-blur" aria-label="Menu utama">
       <ul className="flex">
