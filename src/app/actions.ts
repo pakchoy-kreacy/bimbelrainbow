@@ -1,13 +1,12 @@
 "use server";
 
-import { mkdir, writeFile } from "node:fs/promises";
-import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db";
 import { activateAccount, authenticate, AuthError, type SessionUser } from "@/lib/auth-core";
 import * as d from "@/lib/data";
 import { endSession, homeFor, requireUser, startSession } from "@/lib/session";
+import { simpanBukti } from "@/lib/storage";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const num = (f: FormData, k: string) => Number(f.get(k));
@@ -126,7 +125,6 @@ export async function ajukanIzinAction(f: FormData) {
   });
 }
 
-const BUKTI_DIR = path.join(process.cwd(), "storage", "bukti");
 const TIPE: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
 export async function buktiAction(f: FormData) {
@@ -140,8 +138,7 @@ export async function buktiAction(f: FormData) {
     const nama = `${randomUUID()}.${ext}`;
     // Cek hak akses dulu sebelum menulis file.
     await d.listTagihan(db, u, anak);
-    await mkdir(BUKTI_DIR, { recursive: true });
-    await writeFile(path.join(BUKTI_DIR, nama), Buffer.from(await file.arrayBuffer()));
+    await simpanBukti(nama, Buffer.from(await file.arrayBuffer()), file.type);
     await d.unggahBukti(db, u, num(f, "tagihanId"), nama);
     return "Bukti terkirim, menunggu verifikasi admin.";
   });
