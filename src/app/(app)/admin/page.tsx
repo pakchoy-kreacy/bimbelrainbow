@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { getDb } from "@/db";
 import { dasbor, listKelas } from "@/lib/data";
@@ -33,9 +34,12 @@ export default async function Admin({ searchParams }: { searchParams: SP }) {
   return (
     <>
       <Flash err={sp.err} msg={sp.msg} />
-      <div>
-        <p className="font-bold text-muted">Halo, {u.nama}</p>
-        <h1 className="text-2xl font-black">{adaTugas ? "Ada yang perlu dicek hari ini" : "Semua beres hari ini"}</h1>
+      <div className="card flex items-center gap-4 p-5">
+        <div className="flex-1">
+          <p className="font-bold text-muted">Halo, {u.nama}</p>
+          <h1 className="text-[1.45rem] font-black leading-tight">{adaTugas ? "Ada yang perlu dicek hari ini" : "Semua beres hari ini"}</h1>
+        </div>
+        <Image src="/brand/matahari.png" alt="" width={72} height={72} className="h-16 w-16 -rotate-6 rounded-[1.25rem] border-4 border-white shadow-md" />
       </div>
 
       {berikut && (

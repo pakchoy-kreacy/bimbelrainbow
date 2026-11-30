@@ -2,7 +2,7 @@ import { buatTagihanAction, lunasManualAction } from "@/app/actions";
 import { getDb } from "@/db";
 import { hariIni, listTagihan } from "@/lib/data";
 import { requireUser } from "@/lib/session";
-import { Flash, Title, rupiah, type SP } from "@/components/ui";
+import { Flash, Title, rupiah, type SP , periodeIndo } from "@/components/ui";
 
 const LABEL = { belum: "Belum bayar", menunggu: "Menunggu verifikasi", lunas: "Lunas" } as const;
 
@@ -25,7 +25,7 @@ export default async function TagihanAdmin({ searchParams }: { searchParams: SP 
       <ul className="space-y-2">
         {daftar.map((t) => (
           <li key={t.id} className="card flex items-center justify-between gap-2 p-4">
-            <div><div className="font-bold">{t.murid}</div><div className="text-sm text-muted">{t.periode} · {rupiah(t.jumlah)} · {LABEL[t.status]}</div></div>
+            <div><div className="font-bold">{t.murid}</div><div className="text-sm text-muted">{periodeIndo(t.periode)} · {rupiah(t.jumlah)} · {LABEL[t.status]}</div></div>
             {t.status !== "lunas" && <form action={lunasManualAction}><input type="hidden" name="id" value={t.id} /><button className="btn btn-soft !min-h-10 !px-3 text-sm">Lunas (tunai)</button></form>}
           </li>
         ))}

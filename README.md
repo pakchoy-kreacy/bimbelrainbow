@@ -44,4 +44,6 @@ Notifikasi push, antrean input tutor saat offline, usulan naik level otomatis, g
 
 ## Deploy
 
+Alamat production: https://rainbow-kids-one.vercel.app
+
 Vercel: production branch `main`. Env wajib: `DATABASE_URL` (Neon pooled), `SESSION_SECRET`; `BLOB_READ_WRITE_TOKEN` otomatis dari Vercel Blob.

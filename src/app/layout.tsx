@@ -10,11 +10,11 @@ export const metadata: Metadata = {
   title: "Rainbow Kids",
   description: "Pantau perkembangan belajar anak di Bimba Rainbow Kids.",
   applicationName: "Rainbow Kids",
-  icons: { icon: "/icon-192.png", apple: "/icon-192.png" },
+  icons: { icon: "/icon-192.png", apple: "/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: "Rainbow Kids", statusBarStyle: "default" },
 };
 
-export const viewport: Viewport = { themeColor: "#fff9ee", width: "device-width", initialScale: 1, viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#2f6bf0", width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

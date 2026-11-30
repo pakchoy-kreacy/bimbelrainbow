@@ -2,6 +2,7 @@ import Image from "next/image";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/session";
 import { BottomNav, type NavItem } from "@/components/bottom-nav";
+import { SkyDecor } from "@/components/sky-decor";
 
 const NAV: Record<string, NavItem[]> = {
   ortu: [
@@ -31,15 +32,18 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const u = await requireUser();
   if (u.wajibGantiPin) redirect("/ganti-pin");
   return (
-    <div className="mx-auto min-h-dvh max-w-xl pb-28">
-      <header className="flex items-center gap-3 px-4 pb-2 pt-[max(env(safe-area-inset-top),0.75rem)]">
-        <Image src="/brand/logo.jpg" alt="Rainbow Kids" width={44} height={44} className="rounded-2xl" />
-        <div className="leading-tight">
-          <div className="font-black text-primary">Rainbow Kids</div>
-          <div className="text-sm font-semibold text-muted">{PERAN[u.role]} · {u.nama}</div>
+    <div className="mx-auto min-h-dvh max-w-xl pb-32">
+      <header className="sky relative overflow-hidden rounded-b-[2.5rem] px-5 pb-20 pt-[max(env(safe-area-inset-top),1rem)]">
+        <SkyDecor />
+        <div className="relative flex items-center gap-3">
+          <Image src="/brand/logo.jpg" alt="Rainbow Kids" width={52} height={52} className="rounded-2xl border-[3px] border-white" />
+          <div className="leading-tight">
+            <div className="text-lg font-black">Rainbow Kids</div>
+            <div className="text-sm font-bold text-white/85">{PERAN[u.role]} · {u.nama}</div>
+          </div>
         </div>
       </header>
-      <main className="space-y-4 px-4">{children}</main>
+      <main className="relative -mt-14 space-y-4 px-4">{children}</main>
       <BottomNav items={NAV[u.role]} />
     </div>
   );

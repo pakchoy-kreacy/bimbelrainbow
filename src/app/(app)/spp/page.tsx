@@ -3,7 +3,7 @@ import { buktiAction } from "@/app/actions";
 import { getDb } from "@/db";
 import { infoCabang, listMurid, listTagihan } from "@/lib/data";
 import { requireUser } from "@/lib/session";
-import { Flash, Pilih, Title, rupiah, tglIndo, type SP } from "@/components/ui";
+import { Flash, Pilih, Title, rupiah, tglIndo, type SP , periodeIndo } from "@/components/ui";
 
 const LABEL = { belum: "Belum bayar", menunggu: "Menunggu verifikasi", lunas: "Lunas" } as const;
 const WARNA = { belum: "bg-red-100 text-red-700", menunggu: "bg-amber-100 text-amber-800", lunas: "bg-green-100 text-green-800" } as const;
@@ -39,7 +39,7 @@ export default async function Spp({ searchParams }: { searchParams: SP }) {
         {tagihan.map((t) => (
           <li key={t.id} className="card space-y-3 p-4">
             <div className="flex items-center justify-between">
-              <div><div className="font-extrabold">SPP {t.periode}</div><div className="text-sm text-muted">Jatuh tempo {tglIndo(t.jatuhTempo)}</div></div>
+              <div><div className="font-extrabold">SPP {periodeIndo(t.periode)}</div><div className="text-sm text-muted">Jatuh tempo {tglIndo(t.jatuhTempo)}</div></div>
               <div className="text-right"><div className="text-lg font-extrabold">{rupiah(t.jumlah)}</div>
                 <span className={`rounded-full px-3 py-1 text-xs font-bold ${WARNA[t.status]}`}>{LABEL[t.status]}</span></div>
             </div>

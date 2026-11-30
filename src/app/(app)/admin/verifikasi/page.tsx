@@ -2,7 +2,7 @@ import { verifikasiAction } from "@/app/actions";
 import { getDb } from "@/db";
 import { listPembayaranMenunggu } from "@/lib/data";
 import { requireUser } from "@/lib/session";
-import { Flash, Title, rupiah, tglIndo, type SP } from "@/components/ui";
+import { Flash, Title, rupiah, tglIndo, type SP , periodeIndo } from "@/components/ui";
 
 export default async function Verifikasi({ searchParams }: { searchParams: SP }) {
   const u = await requireUser("admin");
@@ -16,7 +16,7 @@ export default async function Verifikasi({ searchParams }: { searchParams: SP })
       <ul className="space-y-3">
         {antre.map((p) => (
           <li key={p.id} className="card space-y-3 p-4">
-            <div className="flex justify-between"><div><div className="font-extrabold">{p.murid}</div><div className="text-sm text-muted">SPP {p.periode} · dikirim {tglIndo(p.createdAt)}</div></div><b>{rupiah(p.jumlah)}</b></div>
+            <div className="flex justify-between"><div><div className="font-extrabold">{p.murid}</div><div className="text-sm text-muted">SPP {periodeIndo(p.periode)} · dikirim {tglIndo(p.createdAt)}</div></div><b>{rupiah(p.jumlah)}</b></div>
             {p.bukti && (
               <a href={`/api/bukti/${p.bukti}`} target="_blank" rel="noopener noreferrer">
                 {/* eslint-disable-next-line @next/next/no-img-element */}

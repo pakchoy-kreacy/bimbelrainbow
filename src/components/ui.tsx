@@ -14,9 +14,11 @@ export function Flash({ err, msg }: { err?: string; msg?: string }) {
 
 export function Title({ children, back }: { children: React.ReactNode; back?: string }) {
   return (
-    <div className="flex items-center gap-3">
-      {back && <Link href={back} aria-label="Kembali" className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary"><Ikon n="kembali" /></Link>}
-      <h1 className="text-2xl font-black text-ink">{children}</h1>
+    <div className="card flex items-center gap-3 p-3 pr-5">
+      {back ? (
+        <Link href={back} aria-label="Kembali" className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary"><Ikon n="kembali" /></Link>
+      ) : <span className="w-1" />}
+      <h1 className="text-xl font-black text-ink">{children}</h1>
     </div>
   );
 }
@@ -31,8 +33,8 @@ export function Progress({ value, label }: { value: number; label?: string }) {
   return (
     <div>
       {label && <div className="mb-1 flex justify-between text-sm font-semibold"><span>{label}</span><span>{v}%</span></div>}
-      <div className="h-3 overflow-hidden rounded-full bg-primary-soft" role="progressbar" aria-valuenow={v} aria-valuemin={0} aria-valuemax={100}>
-        <div className="h-full rounded-full bg-primary" style={{ width: `${v}%` }} />
+      <div className="h-4 overflow-hidden rounded-full bg-primary-soft" role="progressbar" aria-valuenow={v} aria-valuemin={0} aria-valuemax={100}>
+        <div className="h-full rounded-full bg-[linear-gradient(90deg,var(--sky-1),var(--primary))]" style={{ width: `${Math.max(v, 4)}%` }} />
       </div>
     </div>
   );
@@ -50,3 +52,7 @@ export function Pilih({ anak, aktif, base }: { anak: { id: number; nama: string 
     </div>
   );
 }
+
+const BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+/** "2026-11" -> "November 2026" */
+export const periodeIndo = (p: string) => `${BULAN.at(Number(p.slice(5, 7)) - 1) ?? ""} ${p.slice(0, 4)}`.trim();

@@ -1,35 +1,43 @@
 @import "tailwindcss";
 
 /*
-  Rainbow Kids: palet dari logo resmi.
-  Biru royal = warna huruf/garis logo (utama, tombol, navigasi).
-  Kuning matahari = sorotan (kartu sapaan, level anak).
-  Pink = aksen di momen penting saja (label "Baru").
-  Krem = latar netral yang hangat, menggantikan putih dingin.
+  Rainbow Kids, dunia visual "langit pagi" dari poster resmi:
+  - Langit biru (warna utama logo) jadi panggung atas setiap layar, dengan awan dan bintang dari poster.
+  - Kuning matahari = sorotan (sapaan, tombol pasang, level anak).
+  - Pink = aksen di momen penting (tagihan belum dibayar, info baru).
+  - Krem hangat = latar konten; kartu putih dan ubin pastel berisi.
 */
 :root {
-  --primary: #1d4ed8;
-  --primary-dark: #1739a6;
-  --primary-soft: #e4ecff;
-  --sun: #ffc83d;
-  --sun-soft: #fff3cf;
-  --pink: #e83e8c;
-  --pink-soft: #ffe3ef;
-  --mint-soft: #ddf5ea;
-  --bg: #fff9ee;
-  --line: #f0e6d3;
-  --ink: #1e2a4a;
-  --muted: #5d6782;
+  --sky-1: #4f8df9;
+  --sky-2: #2f6bf0;
+  --primary: #2459e0;
+  --primary-dark: #1a44b8;
+  --primary-soft: #e3ecff;
+  --sun: #ffcb3d;
+  --sun-dark: #f5b400;
+  --sun-soft: #fff2c7;
+  --pink: #e8417f;
+  --pink-soft: #ffe0ec;
+  --mint: #1c9a63;
+  --mint-soft: #d8f5e7;
+  --bg: #fff8ec;
+  --line: #f0e4cf;
+  --ink: #1b2647;
+  --muted: #5b6684;
 }
 
 @theme inline {
+  --color-sky-1: var(--sky-1);
+  --color-sky-2: var(--sky-2);
   --color-primary: var(--primary);
   --color-primary-dark: var(--primary-dark);
   --color-primary-soft: var(--primary-soft);
   --color-sun: var(--sun);
+  --color-sun-dark: var(--sun-dark);
   --color-sun-soft: var(--sun-soft);
   --color-pink: var(--pink);
   --color-pink-soft: var(--pink-soft);
+  --color-mint: var(--mint);
   --color-mint-soft: var(--mint-soft);
   --color-bg: var(--bg);
   --color-line: var(--line);
@@ -47,32 +55,41 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Kartu datar dengan garis tipis hangat; bayangan hanya untuk navigasi bawah. */
-.card { background: #fff; border: 1px solid var(--line); border-radius: 1.5rem; }
+/* Panggung langit: gradasi satu warna untuk kedalaman, bukan dekorasi pelangi. */
+.sky { background: linear-gradient(180deg, var(--sky-1) 0%, var(--sky-2) 100%); color: #fff; }
+
+.card { background: #fff; border-radius: 1.6rem; box-shadow: 0 1px 0 var(--line), 0 6px 18px -10px rgb(27 38 71 / .18); }
+.tile { border-radius: 1.6rem; }
+
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
-  min-height: 52px; padding: 0 1.4rem; border-radius: 1rem;
-  font-weight: 800; background: var(--primary); color: #fff; cursor: pointer;
-  transition: transform .12s ease, background-color .12s ease;
+  min-height: 54px; padding: 0 1.4rem; border-radius: 1.1rem;
+  font-weight: 900; font-size: 1.02rem; background: var(--primary); color: #fff; cursor: pointer;
+  box-shadow: 0 4px 0 var(--primary-dark);
+  transition: transform .1s ease, box-shadow .1s ease, background-color .12s ease;
 }
-.btn:hover { background: var(--primary-dark); }
-.btn:active { transform: scale(.97); }
-.btn:focus-visible, .input:focus-visible, a:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
-.btn-soft { background: var(--primary-soft); color: var(--primary); }
-.btn-soft:hover { background: #d3e0ff; }
-.btn-warn { background: #ffe4e4; color: #b42318; }
-.btn-warn:hover { background: #ffd3d3; }
-.btn-sm { min-height: 40px; padding: 0 .9rem; font-size: .9rem; border-radius: .8rem; }
+.btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--primary-dark); }
+.btn:focus-visible, .input:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+.btn-soft { background: var(--primary-soft); color: var(--primary); box-shadow: 0 3px 0 #c6d6fb; }
+.btn-soft:active { box-shadow: 0 1px 0 #c6d6fb; }
+.btn-sun { background: var(--sun); color: var(--ink); box-shadow: 0 4px 0 var(--sun-dark); }
+.btn-sun:active { box-shadow: 0 1px 0 var(--sun-dark); }
+.btn-warn { background: #ffe1e1; color: #b42318; box-shadow: 0 3px 0 #f6bcbc; }
+.btn-warn:active { box-shadow: 0 1px 0 #f6bcbc; }
+.btn-sm { min-height: 42px; padding: 0 .95rem; font-size: .9rem; border-radius: .9rem; }
+.btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+
 .input {
-  width: 100%; min-height: 52px; border-radius: 1rem; border: 2px solid var(--line);
-  background: #fff; padding: 0 1rem; font-size: 1rem;
+  width: 100%; min-height: 54px; border-radius: 1.1rem; border: 2px solid var(--line);
+  background: #fff; padding: 0 1rem; font-size: 1.02rem; font-weight: 700;
 }
 textarea.input { padding: .75rem 1rem; }
 select.input { appearance: auto; }
 .input:focus { outline: none; border-color: var(--primary); }
-.label { display: block; font-weight: 800; margin-bottom: .35rem; }
-.pin { letter-spacing: .5em; font-size: 1.4rem; font-weight: 800; text-align: center; }
-.btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+.input::placeholder { color: #a3a9bb; font-weight: 600; }
+.label { display: block; font-weight: 900; margin-bottom: .35rem; }
+.pin { letter-spacing: .5em; font-size: 1.4rem; font-weight: 900; text-align: center; }
+
 /* Lipatan (details) dengan panah sendiri yang berputar saat dibuka. */
 summary { list-style: none; display: flex; align-items: center; gap: .5rem; }
 summary::-webkit-details-marker { display: none; }
@@ -82,3 +99,5 @@ summary::after {
   transform: rotate(45deg) translateY(-2px); transition: transform .15s ease;
 }
 details[open] > summary::after { transform: rotate(-135deg) translateY(-2px); }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
