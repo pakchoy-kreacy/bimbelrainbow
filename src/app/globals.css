@@ -1,39 +1,74 @@
 @import "tailwindcss";
 
+/*
+  Rainbow Kids: palet dari logo resmi.
+  Biru royal = warna huruf/garis logo (utama, tombol, navigasi).
+  Kuning matahari = sorotan (kartu sapaan, level anak).
+  Pink = aksen di momen penting saja (label "Baru").
+  Krem = latar netral yang hangat, menggantikan putih dingin.
+*/
 :root {
   --primary: #1d4ed8;
-  --primary-soft: #dbe6ff;
-  --accent: #facc15;
-  --accent-soft: #fff4c2;
-  --pink: #ec4899;
-  --bg: #fffbf2;
-  --ink: #1f2937;
-  --muted: #6b7280;
+  --primary-dark: #1739a6;
+  --primary-soft: #e4ecff;
+  --sun: #ffc83d;
+  --sun-soft: #fff3cf;
+  --pink: #e83e8c;
+  --pink-soft: #ffe3ef;
+  --mint-soft: #ddf5ea;
+  --bg: #fff9ee;
+  --line: #f0e6d3;
+  --ink: #1e2a4a;
+  --muted: #5d6782;
 }
 
 @theme inline {
   --color-primary: var(--primary);
+  --color-primary-dark: var(--primary-dark);
   --color-primary-soft: var(--primary-soft);
-  --color-accent: var(--accent);
-  --color-accent-soft: var(--accent-soft);
+  --color-sun: var(--sun);
+  --color-sun-soft: var(--sun-soft);
   --color-pink: var(--pink);
+  --color-pink-soft: var(--pink-soft);
+  --color-mint-soft: var(--mint-soft);
   --color-bg: var(--bg);
+  --color-line: var(--line);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
+  --font-sans: "Nunito", ui-rounded, system-ui, sans-serif;
 }
 
+html { -webkit-tap-highlight-color: transparent; }
 body {
   background: var(--bg);
   color: var(--ink);
-  font-family: Nunito, ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
   font-size: 16px;
+  -webkit-font-smoothing: antialiased;
 }
 
-.card { background: #fff; border-radius: 1.25rem; box-shadow: 0 1px 3px rgb(0 0 0 / 0.06), 0 4px 14px rgb(29 78 216 / 0.06); }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 48px; padding: 0 1.25rem; border-radius: 9999px; font-weight: 700; background: var(--primary); color: #fff; cursor: pointer; }
+/* Kartu datar dengan garis tipis hangat; bayangan hanya untuk navigasi bawah. */
+.card { background: #fff; border: 1px solid var(--line); border-radius: 1.5rem; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+  min-height: 52px; padding: 0 1.4rem; border-radius: 1rem;
+  font-weight: 800; background: var(--primary); color: #fff; cursor: pointer;
+  transition: transform .12s ease, background-color .12s ease;
+}
+.btn:hover { background: var(--primary-dark); }
+.btn:active { transform: scale(.97); }
+.btn:focus-visible, .input:focus-visible, a:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
 .btn-soft { background: var(--primary-soft); color: var(--primary); }
-.btn-warn { background: #fee2e2; color: #b91c1c; }
-.input { width: 100%; min-height: 48px; border-radius: 1rem; border: 2px solid #e5e7eb; background: #fff; padding: 0 1rem; }
+.btn-soft:hover { background: #d3e0ff; }
+.btn-warn { background: #ffe4e4; color: #b42318; }
+.btn-warn:hover { background: #ffd3d3; }
+.btn-sm { min-height: 40px; padding: 0 .9rem; font-size: .9rem; border-radius: .8rem; }
+.input {
+  width: 100%; min-height: 52px; border-radius: 1rem; border: 2px solid var(--line);
+  background: #fff; padding: 0 1rem; font-size: 1rem;
+}
 textarea.input { padding: .75rem 1rem; }
+select.input { appearance: auto; }
 .input:focus { outline: none; border-color: var(--primary); }
-.label { display: block; font-weight: 700; margin-bottom: .25rem; }
+.label { display: block; font-weight: 800; margin-bottom: .35rem; }
+.pin { letter-spacing: .5em; font-size: 1.4rem; font-weight: 800; text-align: center; }

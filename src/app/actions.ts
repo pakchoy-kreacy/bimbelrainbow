@@ -3,7 +3,8 @@
 import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db";
-import { activateAccount, authenticate, AuthError, type SessionUser } from "@/lib/auth-core";
+import { AuthError, gantiPinSendiri, loginOrtu, loginStaf, type SessionUser } from "@/lib/auth-core";
+import { bacaExcel } from "@/lib/excel";
 import * as d from "@/lib/data";
 import { endSession, homeFor, requireUser, startSession } from "@/lib/session";
 import { simpanBukti } from "@/lib/storage";
@@ -35,28 +36,31 @@ async function jalankan(
 // ---------- Login ----------
 
 export async function loginAction(f: FormData) {
+  const peran = str(f, "peran") === "staf" ? "staf" : "ortu";
+  const back = `/login?peran=${peran}`;
   let user: SessionUser;
   try {
-    user = await authenticate(getDb(), str(f, "hp"), str(f, "pin"));
+    user = peran === "staf"
+      ? await loginStaf(getDb(), str(f, "nama"), str(f, "pin"))
+      : await loginOrtu(getDb(), str(f, "nama"), str(f, "pin"));
   } catch (e) {
-    if (e instanceof AuthError) balik("/login", "err", e.message);
+    if (e instanceof AuthError) balik(back, "err", e.message);
     throw e;
   }
   await startSession(user);
-  redirect(homeFor(user.role));
+  redirect(user.wajibGantiPin ? "/ganti-pin" : homeFor(user.role));
 }
 
-export async function aktivasiAction(f: FormData) {
-  if (str(f, "pin") !== str(f, "pin2")) balik("/aktivasi", "err", "PIN dan ulangi PIN tidak sama.");
-  let user: SessionUser;
+export async function gantiPinAction(f: FormData) {
+  const u = await requireUser();
+  if (str(f, "pinBaru") !== str(f, "pinBaru2")) balik("/ganti-pin", "err", "PIN baru dan ulangi PIN tidak sama.");
   try {
-    user = await activateAccount(getDb(), str(f, "hp"), str(f, "kode"), str(f, "pin"));
+    await gantiPinSendiri(getDb(), u.id, str(f, "pinLama"), str(f, "pinBaru"));
   } catch (e) {
-    if (e instanceof AuthError) balik("/aktivasi", "err", e.message);
+    if (e instanceof AuthError) balik("/ganti-pin", "err", e.message);
     throw e;
   }
-  await startSession(user);
-  redirect(homeFor(user.role));
+  balik(homeFor(u.role), "msg", "PIN berhasil diganti.");
 }
 
 export async function keluarAction() {
@@ -165,18 +169,27 @@ export async function bacaAction(f: FormData) {
 
 export async function buatAkunAction(f: FormData) {
   await jalankan("/admin/akun", ["admin"], async (u, db) => {
-    const r = await d.buatAkun(db, u, {
-      role: str(f, "role") === "tutor" ? "tutor" : "ortu", nama: str(f, "nama"), hp: str(f, "hp"),
-      whatsapp: str(f, "whatsapp") || undefined,
+    const role = str(f, "role");
+    await d.buatAkun(db, u, {
+      role: role === "tutor" || role === "admin" ? role : "ortu", nama: str(f, "nama"),
+      hp: str(f, "hp") || null, whatsapp: str(f, "whatsapp") || null,
     });
-    return `Akun dibuat. Kode aktivasi: ${r.kode} (berlaku 7 hari).`;
+    return `Akun "${str(f, "nama")}" dibuat. PIN awal 123456, cadangan 67890.`;
   });
 }
 
-export async function resetAkunAction(f: FormData) {
+export async function aturPinAction(f: FormData) {
   await jalankan("/admin/akun", ["admin"], async (u, db) => {
-    const kode = await d.resetAkun(db, u, num(f, "id"));
-    return `Kode aktivasi baru: ${kode} (berlaku 7 hari).`;
+    const aksi = str(f, "aksi");
+    if (aksi === "reset") {
+      await d.aturPin(db, u, num(f, "id"), { pin: "bawaan" });
+      return "PIN dikembalikan ke 123456. Pengguna wajib menggantinya saat masuk.";
+    }
+    const pin = str(f, "pin") || undefined;
+    const cadangan = str(f, "cadangan") || undefined;
+    if (!pin && !cadangan) throw new d.RuleError("Isi PIN baru atau PIN cadangan.");
+    await d.aturPin(db, u, num(f, "id"), { pin, cadangan });
+    return "PIN diperbarui.";
   });
 }
 
@@ -199,11 +212,21 @@ export async function arsipMuridAction(f: FormData) {
 
 export async function imporAction(f: FormData) {
   await jalankan("/admin/murid", ["admin"], async (u, db) => {
-    const file = f.get("csv");
-    const teks = file instanceof File && file.size ? await file.text() : str(f, "teks");
-    const r = await d.imporMurid(db, u, teks);
-    const kode = r.akunBaru.map((a) => `${a.nama} (${a.hp}): ${a.kode}`).join("; ");
-    return `${r.jumlah} murid diimpor.${kode ? ` Kode aktivasi: ${kode}.` : ""}${r.galat.length ? ` Galat: ${r.galat.join(" ")}` : ""}`;
+    const file = f.get("excel");
+    if (!(file instanceof File) || file.size === 0) throw new d.RuleError("Pilih file Excel (.xlsx).");
+    if (file.size > 5 * 1024 * 1024) throw new d.RuleError("File maksimal 5 MB.");
+    let hasil: Awaited<ReturnType<typeof bacaExcel>>;
+    try {
+      hasil = await bacaExcel(Buffer.from(await file.arrayBuffer()));
+    } catch {
+      throw new d.RuleError("File tidak bisa dibaca. Pastikan formatnya .xlsx (Excel).");
+    }
+    if (hasil.kolomHilang.length) throw new d.RuleError(`Kolom wajib tidak ditemukan: ${hasil.kolomHilang.join(", ")}.`);
+    if (!hasil.rows.length) throw new d.RuleError("File tidak berisi data.");
+    const r = await d.imporBaris(db, u, hasil.rows);
+    const b = r.dibuat;
+    const ringkas = `${b.murid} murid, ${b.ortu} orang tua, ${b.tutor} tutor, ${b.kelas} kelas, ${b.level} level baru.`;
+    return `Impor selesai: ${ringkas}${r.galat.length ? ` Dilewati: ${r.galat.join(" ")}` : ""}`;
   });
 }
 

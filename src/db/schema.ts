@@ -28,9 +28,13 @@ export const users = pgTable("users", {
   cabangId: integer("cabang_id").notNull().references(() => cabang.id),
   role: roleEnum("role").notNull(),
   nama: text("nama").notNull(),
-  hp: text("hp").notNull().unique(),
+  hp: text("hp").unique(),
   whatsapp: text("whatsapp"),
+  /** null = masih PIN bawaan (123456). */
   pinHash: text("pin_hash"),
+  /** PIN cadangan; null = cadangan bawaan (67890). Diatur admin. */
+  pinCadanganHash: text("pin_cadangan_hash"),
+  wajibGantiPin: boolean("wajib_ganti_pin").default(true).notNull(),
   kodeAktivasi: text("kode_aktivasi"),
   kodeBerlakuSampai: timestamp("kode_berlaku_sampai"),
   gagalLogin: integer("gagal_login").default(0).notNull(),

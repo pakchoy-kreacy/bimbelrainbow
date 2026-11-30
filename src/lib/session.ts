@@ -38,7 +38,7 @@ export const getUser = cache(async (): Promise<SessionUser | null> => {
     const id = Number(payload.sub);
     const [u] = await getDb().select().from(users).where(eq(users.id, id)).limit(1);
     if (!u || !u.aktif) return null;
-    return { id: u.id, role: u.role, cabangId: u.cabangId, nama: u.nama };
+    return { id: u.id, role: u.role, cabangId: u.cabangId, nama: u.nama, wajibGantiPin: u.wajibGantiPin };
   } catch {
     return null;
   }

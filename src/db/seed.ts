@@ -6,7 +6,7 @@ import { hashPin } from "@/lib/auth-core";
 
 export const DEMO_PIN = "123456";
 
-/** Data demo: 1 cabang, 1 admin, 3 tutor, 10 ortu, 15 murid. Semua PIN demo = 123456. */
+/** Data demo: 1 cabang, 1 admin, 3 tutor, 10 ortu, 15 murid. Semua PIN demo = 123456 (tanpa paksa ganti). */
 export async function seed(db: DB) {
   const pinHash = await hashPin(DEMO_PIN);
   const [cab] = await db.insert(cabang).values({
@@ -15,18 +15,18 @@ export async function seed(db: DB) {
   const cabangId = cab.id;
 
   const [admin] = await db.insert(users).values({
-    cabangId, role: "admin", nama: "Bu Sari (Admin)", hp: "0811000001", pinHash,
+    cabangId, role: "admin", nama: "Bu Sari", hp: "0811000001", pinHash, wajibGantiPin: false,
   }).returning();
 
   const tutors = await db.insert(users).values(
     ["Kak Dimas", "Kak Rani", "Kak Budi"].map((nama, i) => ({
-      cabangId, role: "tutor" as const, nama, hp: `08120000${i + 1}0`, whatsapp: `08120000${i + 1}0`, pinHash,
+      cabangId, role: "tutor" as const, nama, hp: `08120000${i + 1}0`, whatsapp: `08120000${i + 1}0`, pinHash, wajibGantiPin: false,
     })),
   ).returning();
 
   const ortus = await db.insert(users).values(
     Array.from({ length: 10 }, (_, i) => ({
-      cabangId, role: "ortu" as const, nama: `Orang Tua ${i + 1}`, hp: `08130000${String(i + 1).padStart(2, "0")}`, pinHash,
+      cabangId, role: "ortu" as const, nama: `Orang Tua ${i + 1}`, hp: `08130000${String(i + 1).padStart(2, "0")}`, pinHash, wajibGantiPin: false,
     })),
   ).returning();
 

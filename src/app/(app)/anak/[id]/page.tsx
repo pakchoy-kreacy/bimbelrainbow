@@ -39,7 +39,7 @@ export default async function Perkembangan({ params }: { params: Promise<{ id: s
         <h2 className="mb-2 font-extrabold">Modul level ini</h2>
         <ul className="space-y-1">
           {p.modul.map((m) => (
-            <li key={m.id} className="flex items-center gap-2"><span aria-hidden>{m.selesai ? "✅" : "⬜"}</span>{m.nama}<span className="sr-only">{m.selesai ? "selesai" : "belum"}</span></li>
+            <li key={m.id} className="flex items-center gap-2"><span className={`grid h-6 w-6 place-items-center rounded-lg ${m.selesai ? "bg-mint-soft text-[#146c43]" : "bg-line text-transparent"}`} aria-hidden><svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><path d="m6 12.5 4 4 8-9" /></svg></span>{m.nama}<span className="sr-only">{m.selesai ? "selesai" : "belum"}</span></li>
           ))}
         </ul>
       </div>

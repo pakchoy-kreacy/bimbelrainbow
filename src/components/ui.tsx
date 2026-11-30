@@ -1,11 +1,12 @@
 import Link from "next/link";
+import { Ikon } from "./icons";
 
 export type SP = Promise<{ err?: string; msg?: string; anak?: string }>;
 
 export function Flash({ err, msg }: { err?: string; msg?: string }) {
   if (!err && !msg) return null;
   return (
-    <div role="status" className={`rounded-2xl px-4 py-3 font-semibold ${err ? "bg-red-50 text-red-700" : "bg-green-50 text-green-800"}`}>
+    <div role="status" className={`rounded-2xl px-4 py-3 font-bold ${err ? "bg-[#ffe4e4] text-[#b42318]" : "bg-mint-soft text-[#146c43]"}`}>
       {err ?? msg}
     </div>
   );
@@ -14,8 +15,8 @@ export function Flash({ err, msg }: { err?: string; msg?: string }) {
 export function Title({ children, back }: { children: React.ReactNode; back?: string }) {
   return (
     <div className="flex items-center gap-3">
-      {back && <Link href={back} aria-label="Kembali" className="btn btn-soft !min-h-10 !px-4">&larr;</Link>}
-      <h1 className="text-2xl font-extrabold text-primary">{children}</h1>
+      {back && <Link href={back} aria-label="Kembali" className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary"><Ikon n="kembali" /></Link>}
+      <h1 className="text-2xl font-black text-ink">{children}</h1>
     </div>
   );
 }
@@ -43,7 +44,8 @@ export function Pilih({ anak, aktif, base }: { anak: { id: number; nama: string 
     <div className="flex flex-wrap gap-2">
       {anak.map((a) => (
         <Link key={a.id} href={`${base}?anak=${a.id}`}
-          className={`btn !min-h-10 ${a.id === aktif ? "" : "btn-soft"}`}>{a.nama}</Link>
+          aria-current={a.id === aktif ? "true" : undefined}
+          className={`btn btn-sm ${a.id === aktif ? "" : "btn-soft"}`}>{a.nama}</Link>
       ))}
     </div>
   );

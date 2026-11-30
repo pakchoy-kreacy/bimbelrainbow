@@ -1,6 +1,6 @@
 # Rainbow Kids
 
-PWA untuk Bimba Rainbow Kids Griya Bekasi Permai: orang tua memantau perkembangan anak, tutor input data, admin mengelola SPP.
+PWA (dipakai terutama di HP, ada tombol "Pasang aplikasi" di halaman login) untuk Bimba Rainbow Kids Griya Bekasi Permai: orang tua memantau perkembangan anak, tutor input data, admin mengelola SPP.
 PRD lengkap ada di Claude Docs (lihat riwayat proyek); prompt awal ada di `PROMPT_BUILD.md`.
 
 Stack: Next.js 16 (App Router), Tailwind 4, Drizzle ORM, Postgres (Neon di produksi, PGlite lokal), login nomor HP + PIN 6 angka (jose + bcryptjs).
@@ -15,7 +15,9 @@ npm run db:seed                # data demo, PIN semua akun: 123456
 npm run dev
 ```
 
-Akun demo: admin `0811000001`, tutor `0812000010`, orang tua `0813000001`.
+Login: orang tua memakai **nama anak** + PIN; guru/admin memakai **nama** + PIN (tab "Guru & Admin").
+Akun baru: PIN awal `123456`, PIN cadangan `67890`; wajib ganti PIN saat pertama masuk. Admin bisa mengatur/reset PIN di menu Akun.
+Akun demo (PIN 123456): admin "Bu Sari", guru "Kak Dimas", orang tua "Aisyah".
 
 ## Tes
 

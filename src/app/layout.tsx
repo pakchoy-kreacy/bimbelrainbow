@@ -1,4 +1,8 @@
 import type { Metadata, Viewport } from "next";
+import "@fontsource/nunito/400.css";
+import "@fontsource/nunito/700.css";
+import "@fontsource/nunito/800.css";
+import "@fontsource/nunito/900.css";
 import "./globals.css";
 import { RegisterSW } from "@/components/register-sw";
 
@@ -7,9 +11,10 @@ export const metadata: Metadata = {
   description: "Pantau perkembangan belajar anak di Bimba Rainbow Kids.",
   applicationName: "Rainbow Kids",
   icons: { icon: "/icon-192.png", apple: "/icon-192.png" },
+  appleWebApp: { capable: true, title: "Rainbow Kids", statusBarStyle: "default" },
 };
 
-export const viewport: Viewport = { themeColor: "#1d4ed8", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#fff9ee", width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

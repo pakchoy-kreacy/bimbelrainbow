@@ -4,7 +4,9 @@ import { createDb, type DB } from "@/db";
 import { migrateDb } from "@/db/migrate";
 import { seed, DEMO_PIN } from "@/db/seed";
 import { absensi, cabang, murid, pengajuanIzin, users } from "@/db/schema";
-import { activateAccount, authenticate, type SessionUser } from "./auth-core";
+import { gantiPinSendiri, loginOrtu, loginStaf, type SessionUser } from "./auth-core";
+import { bacaExcel, templateExcel } from "./excel";
+import writeXlsxFile from "write-excel-file/node";
 import * as d from "./data";
 
 let db: DB;
@@ -80,7 +82,7 @@ describe("akses data: antar cabang", () => {
     expect(await d.listMurid(db, a2)).toHaveLength(0);
     await expect(d.getMurid(db, a2, s.murid[0].id)).rejects.toThrow(d.AccessError);
     expect(await d.listTagihan(db, a2)).toHaveLength(0);
-    await expect(d.resetAkun(db, a2, s.ortus[0].id)).rejects.toThrow(d.AccessError);
+    await expect(d.aturPin(db, a2, s.ortus[0].id, { pin: "bawaan" })).rejects.toThrow(d.AccessError);
   });
 });
 
@@ -181,23 +183,60 @@ describe("perkembangan anak", () => {
   });
 });
 
-describe("login & aktivasi", () => {
-  it("aktivasi sekali pakai, login, dan kunci setelah 5 kali gagal", async () => {
-    const admin = sess(s.admin);
-    const { kode } = await d.buatAkun(db, admin, { role: "ortu", nama: "Bu Baru", hp: "+62 812-9999-0001" });
-    await expect(authenticate(db, "081299990001", "123456")).rejects.toThrow(); // belum aktif
-    await expect(activateAccount(db, "081299990001", "000000", "654321")).rejects.toThrow();
-    await expect(activateAccount(db, "081299990001", kode, "12")).rejects.toThrow();
-    const u = await activateAccount(db, "081299990001", kode, "654321");
+describe("login nama + PIN", () => {
+  it("orang tua masuk dengan nama anak (huruf besar/kecil bebas) + PIN", async () => {
+    const u = await loginOrtu(db, "  aisyah ", DEMO_PIN);
     expect(u.role).toBe("ortu");
-    await expect(activateAccount(db, "081299990001", kode, "654321")).rejects.toThrow(); // kode habis
-    expect((await authenticate(db, "081299990001", "654321")).id).toBe(u.id);
-    for (let i = 0; i < 5; i++) await expect(authenticate(db, "081299990001", "000000")).rejects.toThrow();
-    await expect(authenticate(db, "081299990001", "654321")).rejects.toThrow(/Terlalu banyak/);
+    expect(u.id).toBe(s.murid[0].ortuId);
+    await expect(loginOrtu(db, "Aisyah", "000000")).rejects.toThrow(/salah/);
+    await expect(loginOrtu(db, "Tidak Ada", DEMO_PIN)).rejects.toThrow(/salah/);
+    // Nama guru tidak bisa dipakai di form orang tua.
+    await expect(loginOrtu(db, "Kak Dimas", DEMO_PIN)).rejects.toThrow(/salah/);
   });
 
-  it("PIN demo dari seed bisa dipakai login", async () => {
-    expect((await authenticate(db, "0811000001", DEMO_PIN)).role).toBe("admin");
+  it("guru/admin masuk dengan nama + PIN; orang tua tidak bisa lewat form guru", async () => {
+    expect((await loginStaf(db, "kak dimas", DEMO_PIN)).role).toBe("tutor");
+    expect((await loginStaf(db, "Bu Sari", DEMO_PIN)).role).toBe("admin");
+    await expect(loginStaf(db, "Orang Tua 1", DEMO_PIN)).rejects.toThrow(/salah/);
+  });
+
+  it("akun baru: PIN awal 123456 dan cadangan 67890, wajib ganti PIN; PIN bisa diganti dan diatur admin", async () => {
+    const admin = sess(s.admin);
+    await d.buatAkun(db, admin, { role: "tutor", nama: "Kak Baru" });
+    await expect(d.buatAkun(db, admin, { role: "tutor", nama: "kak baru" })).rejects.toThrow(d.RuleError); // nama unik
+    const a = await loginStaf(db, "Kak Baru", "123456");
+    expect(a.wajibGantiPin).toBe(true);
+    const c = await loginStaf(db, "Kak Baru", "67890");
+    expect(c.wajibGantiPin).toBe(true);
+    await expect(gantiPinSendiri(db, a.id, "123456", "123456")).rejects.toThrow(); // tidak boleh PIN bawaan
+    await gantiPinSendiri(db, a.id, "123456", "482910");
+    await expect(loginStaf(db, "Kak Baru", "123456")).rejects.toThrow();
+    expect((await loginStaf(db, "Kak Baru", "482910")).wajibGantiPin).toBe(false);
+    // Login lewat PIN cadangan memaksa ganti PIN lagi.
+    expect((await loginStaf(db, "Kak Baru", "67890")).wajibGantiPin).toBe(true);
+    // Admin mengganti cadangan; cadangan lama tidak berlaku.
+    await d.aturPin(db, admin, a.id, { cadangan: "55555" });
+    await expect(loginStaf(db, "Kak Baru", "67890")).rejects.toThrow();
+    expect((await loginStaf(db, "Kak Baru", "55555")).id).toBe(a.id);
+    // Reset ke bawaan.
+    await d.aturPin(db, admin, a.id, { pin: "bawaan" });
+    expect((await loginStaf(db, "Kak Baru", "123456")).wajibGantiPin).toBe(true);
+    await expect(d.aturPin(db, sess(s.tutors[0]), a.id, { pin: "bawaan" })).rejects.toThrow(d.AccessError);
+  });
+
+  it("dikunci 15 menit setelah 5 kali salah", async () => {
+    await d.buatAkun(db, sess(s.admin), { role: "tutor", nama: "Kak Kunci" });
+    for (let i = 0; i < 5; i++) await expect(loginStaf(db, "Kak Kunci", "000000")).rejects.toThrow();
+    await expect(loginStaf(db, "Kak Kunci", "123456")).rejects.toThrow(/Terlalu banyak/);
+  });
+
+  it("daftar akun menampilkan nama anak milik orang tua", async () => {
+    const a = (await d.listAkun(db, sess(s.admin))).find((x) => x.id === s.ortus[0].id)!;
+    expect(a.anak).toBe("Aisyah, Kirana");
+  });
+
+  it("nama anak harus unik karena dipakai login", async () => {
+    await expect(d.buatMurid(db, sess(s.admin), { nama: "AISYAH", ortuId: s.ortus[1].id })).rejects.toThrow(/sudah ada/);
   });
 });
 
@@ -208,15 +247,33 @@ describe("integritas", () => {
   });
 });
 
-describe("admin: murid & impor", () => {
-  it("impor CSV membuat akun ortu + murid + keanggotaan kelas, melaporkan baris salah", async () => {
+describe("admin: impor Excel", () => {
+  it("membaca .xlsx (urutan kolom bebas, nol di depan HP), membuat level/guru/kelas/ortu/murid", async () => {
+    const buf = await writeXlsxFile([
+      ["Kelas", "Nama Anak", "Nama Orang Tua", "No HP Orang Tua", "Level", "Tutor"],
+      ["kelas pelangi (sen & rab)", "Rafi", "Bu Rafi", 81377770001, "", ""],
+      ["Kelas Ceria", "Sari", "Bu Rafi", "081377770001", "Level Baru", "Kak Lina"],
+      ["Kelas Hantu", "Tono", "Pak Tono", "", "", ""],
+      ["", "Aisyah", "Siapa", "", "", ""],
+    ]).toBuffer();
+    const { rows, kolomHilang } = await bacaExcel(buf);
+    expect(kolomHilang).toEqual([]);
+    expect(rows[0].hpOrtu).toBe("081377770001");
     const admin = sess(s.admin);
-    const csv = "nama,ortu_nama,ortu_hp,kelas\nRafi,Bu Rafi,081377770001,Kelas Pelangi\nSari,Bu Sari,081377770001,Kelas Bintang\nTono,Pak Tono,081377770002,Kelas Hantu\n,x,y,z";
-    const r = await d.imporMurid(db, admin, csv);
-    expect(r.jumlah).toBe(2);
-    expect(r.akunBaru).toHaveLength(1); // ortu yang sama dipakai ulang
-    expect(r.galat).toHaveLength(2);
+    await expect(d.imporBaris(db, sess(s.tutors[0]), rows)).rejects.toThrow(d.AccessError);
+    const r = await d.imporBaris(db, admin, rows);
+    expect(r.dibuat).toEqual({ murid: 2, ortu: 1, tutor: 1, kelas: 1, level: 1 });
+    expect(r.galat).toHaveLength(2); // kelas baru tanpa tutor, nama anak dobel
     expect((await d.listMurid(db, sess(s.tutors[0]))).some((m) => m.nama === "Rafi")).toBe(true);
-    await expect(d.imporMurid(db, sess(s.tutors[0]), csv)).rejects.toThrow(d.AccessError);
+    const lina = await loginStaf(db, "Kak Lina", "123456");
+    expect((await d.listMurid(db, lina)).map((m) => m.nama)).toEqual(["Sari"]);
+    const ortu = await loginOrtu(db, "sari", "123456");
+    expect((await d.listMurid(db, ortu)).map((m) => m.nama).sort()).toEqual(["Rafi", "Sari"]);
+  });
+
+  it("template Excel bisa dibaca kembali dengan kolom lengkap", async () => {
+    const { rows, kolomHilang } = await bacaExcel(await templateExcel());
+    expect(kolomHilang).toEqual([]);
+    expect(rows).toHaveLength(0);
   });
 });
