@@ -19,7 +19,7 @@ export default async function Izin({ searchParams }: { searchParams: SP }) {
   const riwayat = (await listIzin(db, u)).filter((r) => r.muridId === aktif?.id);
   return (
     <>
-      <Title back="/beranda" ikon="sakit">Izin / Sakit</Title>
+      <Title back="/beranda" ikon="sakit">Izin / sakit</Title>
       <Flash err={sp.err} msg={sp.msg} />
       <Pilih anak={anak} aktif={aktif?.id ?? 0} base="/izin" />
       {aktif && (

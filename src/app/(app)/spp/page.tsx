@@ -1,5 +1,5 @@
-import Image from "next/image";
 import { Kirim } from "@/components/kirim";
+import { PilihFile } from "@/components/pilih-file";
 import { buktiAction } from "@/app/actions";
 import { getDb } from "@/db";
 import { infoCabang, listMurid, listTagihan } from "@/lib/data";
@@ -20,7 +20,7 @@ export default async function Spp({ searchParams }: { searchParams: SP }) {
   const harusBayar = tagihan.filter((t) => t.status === "belum");
   return (
     <>
-      <Title back="/beranda" ikon="uang">Pembayaran SPP</Title>
+      <Title back="/beranda" ikon="uang">Bayar SPP</Title>
       <Flash err={sp.err} msg={sp.msg} />
       <Pilih anak={anak} aktif={aktif?.id ?? 0} base="/spp" />
       {harusBayar.length > 0 && (
@@ -32,7 +32,12 @@ export default async function Spp({ searchParams }: { searchParams: SP }) {
             <li>Foto/screenshot bukti bayar, lalu unggah di tagihan.</li>
             <li>Admin memeriksa, lalu status berubah menjadi Lunas.</li>
           </ol>
-          <Image src={cab?.qrisUrl ?? "/qris.svg"} alt="QRIS Rainbow Kids" width={240} height={240} className="mx-auto rounded-2xl border" unoptimized />
+          {cab?.qrisUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={`/api/qris?v=${encodeURIComponent(cab.qrisUrl)}`} alt="QRIS pembayaran Rainbow Kids" className="mx-auto w-full max-w-xs rounded-2xl border-4 border-white shadow-md" />
+          ) : (
+            <p className="rounded-2xl bg-sun-soft p-4 font-bold">QRIS belum dipasang oleh admin. Silakan bayar langsung ke admin bimbel.</p>
+          )}
         </div>
       )}
       {tagihan.length === 0 && <p className="card p-4 text-muted">Belum ada tagihan.</p>}
@@ -47,8 +52,7 @@ export default async function Spp({ searchParams }: { searchParams: SP }) {
             {t.status === "belum" && (
               <form action={buktiAction} className="space-y-2">
                 <input type="hidden" name="tagihanId" value={t.id} /><input type="hidden" name="anak" value={aktif!.id} />
-                <label className="label" htmlFor={`b${t.id}`}>Unggah bukti bayar</label>
-                <input id={`b${t.id}`} name="bukti" type="file" accept="image/*" required className="input !pt-2.5" />
+                <PilihFile name="bukti" accept="image/*" label="Pilih foto bukti bayar" ikon="kamera" />
                 <Kirim className="btn w-full">Kirim bukti</Kirim>
               </form>
             )}

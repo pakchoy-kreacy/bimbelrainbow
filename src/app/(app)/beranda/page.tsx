@@ -35,12 +35,12 @@ export default async function Beranda({ searchParams }: { searchParams: SP }) {
 
   const menu: Menu[] = [
     { href: aktif ? `/anak/${aktif.id}` : undefined, t: "Perkembangan", i: "tunas", tile: "bg-mint-soft" },
-    { href: `/jadwal${q}`, t: "Jadwal Belajar", i: "kalender", tile: "bg-primary-soft" },
-    { href: `/izin${q}`, t: "Izin / Sakit", i: "sakit", tile: "bg-sun-soft" },
+    { href: `/jadwal${q}`, t: "Jadwal belajar", i: "kalender", tile: "bg-primary-soft" },
+    { href: `/izin${q}`, t: "Izin / sakit", i: "sakit", tile: "bg-sun-soft" },
     { href: `/spp${q}`, t: "Bayar SPP", i: "uang", tile: "bg-pink-soft", catatan: belum.length ? `${belum.length} belum dibayar` : undefined },
     { href: "/pengumuman", t: "Pengumuman", i: "toa", tile: "bg-primary-soft", catatan: infoBaru ? `${infoBaru} info baru` : undefined },
-    { href: `/pesan${q}`, t: "Chat Tutor", i: "chat", tile: "bg-mint-soft" },
-    { t: "Galeri Kegiatan", i: "kamera", tile: "bg-[#efeafd]", catatan: "Segera hadir" },
+    { href: `/pesan${q}`, t: "Chat tutor", i: "chat", tile: "bg-mint-soft" },
+    { t: "Galeri kegiatan", i: "kamera", tile: "bg-[#efeafd]", catatan: "Segera hadir" },
     { t: "Activity Time", i: "palet", tile: "bg-sun-soft", catatan: "Segera hadir" },
   ];
 

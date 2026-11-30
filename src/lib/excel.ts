@@ -41,9 +41,33 @@ export async function bacaExcel(buf: Buffer): Promise<{ rows: BarisImpor[]; kolo
   return { rows, kolomHilang };
 }
 
+/** Penjelasan tiap kolom, dipakai di lembar Petunjuk dan di halaman Murid. */
+export const PANDUAN_KOLOM: [string, string, string][] = [
+  ["Nama Anak", "Wajib", "Nama panggilan di bimbel. Dipakai orang tua untuk masuk, jadi harus berbeda tiap anak (tambah inisial bila sama, mis. Aisyah R.)."],
+  ["Nama Orang Tua", "Wajib", "Nama ayah/bunda. Kakak-adik cukup ditulis dengan nama orang tua dan No HP yang sama agar masuk satu akun."],
+  ["No HP Orang Tua", "Disarankan", "Untuk menyatukan kakak-adik dalam satu akun. Boleh kosong."],
+  ["Kelas", "Opsional", "Nama kelas. Bila belum ada, kelas dibuat otomatis (isi juga kolom Tutor)."],
+  ["Level", "Opsional", "Nama level, mis. Level 1. Bila belum ada, dibuat otomatis."],
+  ["Tutor", "Bila kelas baru", "Nama guru kelas. Bila belum ada, akun guru dibuat otomatis dengan PIN 123456."],
+  ["Tanggal Lahir", "Opsional", "Format tanggal Excel biasa."],
+];
+
 export async function templateExcel(): Promise<Buffer> {
-  return writeXlsxFile([KOLOM.map((k) => ({ value: k, fontWeight: "bold" as const }))], {
-    columns: KOLOM.map(() => ({ width: 22 })),
-    sheet: "Murid",
-  }).toBuffer();
+  return writeXlsxFile([
+    {
+      sheet: "Murid",
+      data: [KOLOM.map((k) => ({ value: k, fontWeight: "bold" as const, backgroundColor: "#FFF2C7" }))],
+      columns: KOLOM.map(() => ({ width: 24 })),
+    },
+    {
+      sheet: "Petunjuk",
+      data: [
+        [{ value: "Cara mengisi: isi data di lembar Murid, satu baris satu anak. Jangan ubah judul kolom.", fontWeight: "bold" as const }],
+        [],
+        [{ value: "Kolom", fontWeight: "bold" as const }, { value: "Wajib?", fontWeight: "bold" as const }, { value: "Keterangan", fontWeight: "bold" as const }],
+        ...PANDUAN_KOLOM.map(([k, w, d]) => [{ value: k }, { value: w }, { value: d, wrap: true }]),
+      ],
+      columns: [{ width: 20 }, { width: 16 }, { width: 80 }],
+    },
+  ]).toBuffer();
 }

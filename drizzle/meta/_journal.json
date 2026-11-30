@@ -15,6 +15,13 @@
       "when": 1796018902090,
       "tag": "0001_cool_captain_midlands",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796022358257,
+      "tag": "0002_old_wild_pack",
+      "breakpoints": true
     }
   ]
 }

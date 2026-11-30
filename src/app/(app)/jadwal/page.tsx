@@ -13,7 +13,7 @@ export default async function Jadwal({ searchParams }: { searchParams: SP }) {
   const jadwal = aktif ? await jadwalMurid(db, u, aktif.id) : [];
   return (
     <>
-      <Title back="/beranda" ikon="kalender">Jadwal Belajar</Title>
+      <Title back="/beranda" ikon="kalender">Jadwal belajar</Title>
       <Pilih anak={anak} aktif={aktif?.id ?? 0} base="/jadwal" />
       {aktif && <p className="font-bold">{aktif.nama}</p>}
       {jadwal.length === 0 && <p className="card p-4 text-muted">Belum ada jadwal.</p>}

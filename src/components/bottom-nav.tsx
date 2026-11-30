@@ -8,11 +8,14 @@ export type NavItem = { href: string; label: string; icon: NamaIkon3D };
 /** Navigasi bawah mengambang; tab aktif terangkat dengan latar biru muda, tab lain sedikit pudar. */
 export function BottomNav({ items }: { items: NavItem[] }) {
   const path = usePathname();
+  // Menu aktif = yang alamatnya paling panjang cocok (agar /admin/akun tidak menyalakan Dasbor /admin).
+  const aktif = items.filter((i) => path === i.href || path.startsWith(i.href + "/"))
+    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
   return (
     <nav className="fixed inset-x-3 bottom-[max(env(safe-area-inset-bottom),0.75rem)] z-20 mx-auto max-w-[34rem] rounded-[1.75rem] bg-white/95 p-1.5 shadow-[0_10px_30px_-8px_rgb(27_38_71/0.35)] backdrop-blur" aria-label="Menu utama">
       <ul className="flex">
         {items.map((i) => {
-          const on = path === i.href || path.startsWith(i.href + "/");
+          const on = i.href === aktif;
           return (
             <li key={i.href} className="flex-1">
               <Link href={i.href} aria-current={on ? "page" : undefined}

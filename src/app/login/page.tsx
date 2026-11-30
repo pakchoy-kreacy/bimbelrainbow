@@ -42,9 +42,9 @@ export default async function Login({ searchParams }: { searchParams: SP }) {
 
           <div className="grid grid-cols-2 gap-1 rounded-[1.25rem] bg-primary-soft p-1.5" role="tablist" aria-label="Masuk sebagai">
             <Link href="/login" role="tab" aria-selected={!staf}
-              className={`rounded-2xl py-3 text-center font-black ${!staf ? "bg-primary text-white shadow-[0_3px_0_var(--primary-dark)]" : "text-primary"}`}>Orang Tua</Link>
+              className={`rounded-2xl py-3 text-center font-black ${!staf ? "bg-primary text-white shadow-[0_3px_0_var(--primary-dark)]" : "text-primary"}`}>Orang tua</Link>
             <Link href="/login?peran=staf" role="tab" aria-selected={staf}
-              className={`rounded-2xl py-3 text-center font-black ${staf ? "bg-primary text-white shadow-[0_3px_0_var(--primary-dark)]" : "text-primary"}`}>Guru & Admin</Link>
+              className={`rounded-2xl py-3 text-center font-black ${staf ? "bg-primary text-white shadow-[0_3px_0_var(--primary-dark)]" : "text-primary"}`}>Guru & admin</Link>
           </div>
 
           <Flash err={sp.err} msg={sp.msg} />

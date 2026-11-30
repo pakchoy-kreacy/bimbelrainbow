@@ -1,14 +1,19 @@
-import { aturPinAction, buatAkunAction } from "@/app/actions";
+import Link from "next/link";
 import { Kirim } from "@/components/kirim";
+import { aturPinAction, buatAkunAction } from "@/app/actions";
 import { getDb } from "@/db";
 import { listAkun } from "@/lib/data";
 import { requireUser } from "@/lib/session";
-import Link from "next/link";
 import { Flash, Title } from "@/components/ui";
+import { Ikon3D, type NamaIkon3D } from "@/components/ikon3d";
 
 type SP = Promise<{ err?: string; msg?: string; q?: string; peran?: string }>;
 
-const PERAN = { ortu: "Orang tua", tutor: "Guru", admin: "Admin" } as const;
+const PERAN: Record<"ortu" | "tutor" | "admin", { nama: string; ikon: NamaIkon3D; bisa: string; masuk: string }> = {
+  ortu: { nama: "Orang tua", ikon: "orang", bisa: "Melihat perkembangan, jadwal, pengumuman; ajukan izin; bayar SPP anaknya.", masuk: "Masuk dengan nama anak." },
+  tutor: { nama: "Guru", ikon: "pensil", bisa: "Isi absen, nilai, modul, dan catatan di kelasnya sendiri; setujui izin; buat pengumuman kelas.", masuk: "Masuk dengan namanya." },
+  admin: { nama: "Admin", ikon: "kunci", bisa: "Semua menu: murid, kelas, SPP, akun, pengaturan. Untuk pemilik atau staf kantor.", masuk: "Masuk dengan namanya." },
+};
 
 export default async function Akun({ searchParams }: { searchParams: SP }) {
   const u = await requireUser("admin");
@@ -20,28 +25,40 @@ export default async function Akun({ searchParams }: { searchParams: SP }) {
     && (!q || a.nama.toLowerCase().includes(q) || (a.anak ?? "").toLowerCase().includes(q) || (a.hp ?? "").includes(q)));
   const jumlah = (r: string) => semua.filter((a) => a.role === r).length;
   const tautan = (r: string) => `/admin/akun?${new URLSearchParams({ ...(r ? { peran: r } : {}), ...(q ? { q } : {}) })}`;
+
   return (
     <>
-      <Title back="/admin" ikon="kunci">Akun & PIN</Title>
+      <Title back="/profil" ikon="kunci">Akun & PIN</Title>
       <Flash err={sp.err} msg={sp.msg} />
-      <div className="rounded-2xl bg-primary-soft p-4 text-sm font-semibold text-primary">
-        Orang tua masuk dengan <b>nama anak</b> + PIN. Guru dan admin masuk dengan <b>nama</b> + PIN.
-        Akun baru memakai PIN <b>123456</b> dan PIN cadangan <b>67890</b>, lalu wajib ganti PIN saat pertama masuk.
-      </div>
+
       <details className="card p-5">
-        <summary className="cursor-pointer text-lg font-black">Tambah akun guru / admin / orang tua</summary>
-        <form action={buatAkunAction} className="mt-4 space-y-3">
-          <div><label className="label" htmlFor="role">Peran</label>
-            <select id="role" name="role" className="input"><option value="tutor">Guru</option><option value="ortu">Orang tua</option><option value="admin">Admin</option></select></div>
-          <div><label className="label" htmlFor="nama">Nama (dipakai guru/admin untuk masuk)</label><input id="nama" name="nama" required className="input" /></div>
-          <div><label className="label" htmlFor="hp">No HP (opsional)</label><input id="hp" name="hp" type="tel" inputMode="tel" className="input" /></div>
-          <div><label className="label" htmlFor="whatsapp">WhatsApp guru (untuk tombol chat orang tua)</label><input id="whatsapp" name="whatsapp" type="tel" inputMode="tel" className="input" /></div>
-          <Kirim className="btn w-full">Buat akun</Kirim>
+        <summary className="cursor-pointer text-lg font-black">Tambah akun</summary>
+        <form action={buatAkunAction} className="mt-4 space-y-4">
+          <fieldset className="space-y-2">
+            <legend className="label">Peran</legend>
+            {(["tutor", "admin", "ortu"] as const).map((r, i) => (
+              <label key={r} className="flex cursor-pointer items-start gap-3 rounded-2xl border-2 border-line p-3 has-[:checked]:border-primary has-[:checked]:bg-primary-soft">
+                <input type="radio" name="role" value={r} defaultChecked={i === 0} className="mt-1.5 h-5 w-5 accent-[var(--primary)]" />
+                <Ikon3D n={PERAN[r].ikon} size={36} />
+                <span>
+                  <span className="block font-black">{PERAN[r].nama}</span>
+                  <span className="block text-sm font-semibold text-muted">{PERAN[r].bisa}</span>
+                </span>
+              </label>
+            ))}
+            <p className="text-sm font-semibold text-muted">Akun orang tua biasanya dibuat otomatis lewat impor Excel di menu Murid.</p>
+          </fieldset>
+          <div><label className="label" htmlFor="nama">Nama</label><input id="nama" name="nama" required className="input" placeholder="Nama yang dipilih saat masuk" /></div>
+          <div><label className="label" htmlFor="hp">No HP / WhatsApp (opsional)</label><input id="hp" name="hp" type="tel" inputMode="tel" className="input" placeholder="08xxxxxxxxxx" />
+            <p className="mt-1 text-sm font-semibold text-muted">Untuk guru, nomor ini dipakai tombol "Chat Tutor" orang tua.</p></div>
+          <input type="hidden" name="whatsapp" value="" />
+          <Kirim className="btn w-full">Buat akun (PIN awal 123456)</Kirim>
         </form>
       </details>
+
       <form role="search" className="flex gap-2">
         {peran && <input type="hidden" name="peran" value={peran} />}
-        <input name="q" type="search" defaultValue={sp.q ?? ""} placeholder="Cari nama orang tua, anak, atau guru" aria-label="Cari akun" className="input" />
+        <input name="q" type="search" defaultValue={sp.q ?? ""} placeholder="Cari nama atau anak" aria-label="Cari akun" className="input" />
         <Kirim className="btn btn-soft !px-4">Cari</Kirim>
       </form>
       <div className="flex flex-wrap gap-2" aria-label="Saring peran">
@@ -51,28 +68,32 @@ export default async function Akun({ searchParams }: { searchParams: SP }) {
         ))}
       </div>
       {akun.length === 0 && <p className="card p-4 font-semibold text-muted">Tidak ada akun yang cocok{q ? ` dengan "${sp.q}"` : ""}.</p>}
+
       <ul className="space-y-3">
         {akun.map((a) => (
           <li key={a.id} className="card space-y-3 p-4">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <div className="font-extrabold">{a.nama}</div>
+            <div className="flex items-start gap-3">
+              <Ikon3D n={PERAN[a.role].ikon} size={36} />
+              <div className="flex-1">
+                <div className="font-black">{a.nama}</div>
                 <div className="text-sm font-semibold text-muted">
-                  {PERAN[a.role]}{a.anak ? ` · anak: ${a.anak}` : ""}{a.hp ? ` · ${a.hp}` : ""}
+                  {PERAN[a.role].nama}{a.anak ? ` · anak: ${a.anak}` : ""}{a.hp ? ` · ${a.hp}` : ""}
                 </div>
+                <div className="text-xs font-bold text-muted">{a.role === "ortu" ? `Masuk dengan nama anak${a.anak ? ` (${a.anak.split(", ")[0]})` : ""}` : PERAN[a.role].masuk}</div>
               </div>
-              <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-extrabold ${a.pinBawaan ? "bg-sun-soft text-[#8a5a00]" : "bg-mint-soft text-[#146c43]"}`}>
-                {a.pinBawaan ? "PIN awal" : "PIN pribadi"}
+              <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-black ${a.pinBawaan ? "bg-sun-soft text-[#8a5a00]" : "bg-mint-soft text-mint"}`}>
+                {a.pinBawaan ? "Belum ganti PIN" : "PIN pribadi"}
               </span>
             </div>
             <details>
-              <summary className="cursor-pointer text-sm font-extrabold text-primary">Atur PIN</summary>
-              <form action={aturPinAction} className="mt-3 grid grid-cols-2 gap-2">
+              <summary className="cursor-pointer text-sm font-black text-primary">Lupa PIN / atur PIN</summary>
+              <form action={aturPinAction} className="mt-3 space-y-2">
                 <input type="hidden" name="id" value={a.id} />
-                <input name="pin" inputMode="numeric" pattern="\d{6}" maxLength={6} placeholder="PIN baru (6)" aria-label={`PIN baru ${a.nama}`} className="input" />
-                <input name="cadangan" inputMode="numeric" pattern="\d{5,6}" maxLength={6} placeholder={a.cadanganBawaan ? "Cadangan: 67890" : "Cadangan baru"} aria-label={`PIN cadangan ${a.nama}`} className="input" />
-                <Kirim className="btn btn-sm col-span-1">Simpan</Kirim>
-                <Kirim name="aksi" value="reset" className="btn btn-sm btn-warn col-span-1">Reset ke 123456</Kirim>
+                <Kirim name="aksi" value="reset" className="btn btn-sm btn-sun w-full">Reset ke PIN awal 123456</Kirim>
+                <div className="flex gap-2">
+                  <input name="pin" inputMode="numeric" pattern="\d{6}" maxLength={6} placeholder="atau PIN baru 6 angka" aria-label={`PIN baru ${a.nama}`} className="input" />
+                  <Kirim className="btn btn-sm btn-soft !min-h-[54px] whitespace-nowrap">Simpan</Kirim>
+                </div>
               </form>
             </details>
           </li>

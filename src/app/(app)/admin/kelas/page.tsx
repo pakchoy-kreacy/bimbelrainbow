@@ -16,7 +16,7 @@ export default async function KelasAdmin({ searchParams }: { searchParams: SP })
   const levelNama = new Map(s.level.map((l) => [l.id, l.nama]));
   return (
     <>
-      <Title back="/admin" ikon="buku">Kelas & Level</Title>
+      <Title back="/admin" ikon="buku">Kelas & level</Title>
       <Flash err={sp.err} msg={sp.msg} />
 
       <section className="space-y-3">

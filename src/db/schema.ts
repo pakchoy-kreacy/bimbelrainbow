@@ -19,7 +19,10 @@ export const cabang = pgTable("cabang", {
   nama: text("nama").notNull(),
   alamat: text("alamat"),
   whatsapp: text("whatsapp"),
+  /** Kunci berkas gambar QRIS di penyimpanan (bukan URL publik). */
   qrisUrl: text("qris_url"),
+  /** PIN cadangan pemilik untuk masuk "mode cek" ke akun ortu/guru; null = 67890. */
+  pinCadanganHash: text("pin_cadangan_hash"),
   ...stamps,
 });
 

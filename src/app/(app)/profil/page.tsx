@@ -2,34 +2,72 @@ import Link from "next/link";
 import { Kirim } from "@/components/kirim";
 import { keluarAction } from "@/app/actions";
 import { getDb } from "@/db";
-import { listMurid } from "@/lib/data";
+import { infoCabang, listMurid } from "@/lib/data";
 import { requireUser } from "@/lib/session";
 import { Title } from "@/components/ui";
+import { InstallButton } from "@/components/install-button";
+import { Ikon3D, type NamaIkon3D } from "@/components/ikon3d";
 
-const ROLE = { ortu: "Orang tua", tutor: "Tutor", admin: "Admin cabang" } as const;
+const ROLE = { ortu: "Orang tua", tutor: "Guru", admin: "Admin" } as const;
+type Menu = { href: string; t: string; d: string; i: NamaIkon3D };
+
+const MENU_ADMIN: Menu[] = [
+  { href: "/admin/pengaturan", t: "Pengaturan", d: "QRIS, profil bimbel, PIN cadangan", i: "kunci" },
+  { href: "/admin/akun", t: "Akun & PIN", d: "Tambah guru/admin, reset PIN lupa", i: "orang" },
+  { href: "/admin/verifikasi", t: "Verifikasi bayar", d: "Cek bukti transfer orang tua", i: "centang" },
+  { href: "/persetujuan", t: "Izin / sakit", d: "Pengajuan yang menunggu", i: "sakit" },
+  { href: "/pengumuman", t: "Pengumuman", d: "Kirim info ke orang tua", i: "toa" },
+  { href: "/panduan", t: "Panduan", d: "Cara pakai aplikasi", i: "buku" },
+];
+const MENU_TUTOR: Menu[] = [
+  { href: "/tutor", t: "Kelas saya", d: "Isi absen, nilai, modul, catatan", i: "sekolah" },
+  { href: "/persetujuan", t: "Izin / sakit", d: "Setujui pengajuan orang tua", i: "sakit" },
+  { href: "/pengumuman", t: "Pengumuman", d: "Kirim info ke kelas", i: "toa" },
+  { href: "/panduan", t: "Panduan", d: "Cara pakai aplikasi", i: "buku" },
+];
 
 export default async function Profil() {
   const u = await requireUser();
-  const anak = u.role === "ortu" ? await listMurid(getDb(), u) : [];
+  const db = getDb();
+  const [anak, cab] = await Promise.all([u.role === "ortu" ? listMurid(db, u) : [], infoCabang(db, u)]);
+  const menu = u.role === "admin" ? MENU_ADMIN : u.role === "tutor" ? MENU_TUTOR : [];
+  const waAdmin = cab?.whatsapp ? `https://wa.me/${cab.whatsapp.replace(/^0/, "62")}` : null;
   return (
     <>
-      <Title ikon="orang">Profil</Title>
-      <div className="card p-5"><div className="text-xl font-extrabold">{u.nama}</div><div className="text-muted">{ROLE[u.role]}</div></div>
+      <Title ikon={u.role === "admin" ? "lainnya" : "orang"}>{u.role === "admin" ? "Menu lainnya" : "Profil"}</Title>
+      <div className="card flex items-center gap-4 p-5">
+        <span className="grid h-14 w-14 place-items-center rounded-2xl bg-primary text-2xl font-black text-white">{u.nama.charAt(0).toUpperCase()}</span>
+        <div><div className="text-xl font-black">{u.nama}</div><div className="font-bold text-muted">{ROLE[u.role]} · {cab?.nama}</div></div>
+      </div>
+
+      {menu.length > 0 && (
+        <div className="grid grid-cols-2 gap-3">
+          {menu.map((m) => (
+            <Link key={m.href} href={m.href} className="card flex flex-col gap-2 p-4 active:scale-[.97]">
+              <Ikon3D n={m.i} size={40} />
+              <span className="font-black leading-tight">{m.t}</span>
+              <span className="text-xs font-semibold text-muted">{m.d}</span>
+            </Link>
+          ))}
+        </div>
+      )}
+
       {anak.length > 0 && (
         <div className="card p-5">
-          <h2 className="mb-2 font-extrabold">Anak saya</h2>
-          <ul className="space-y-2">{anak.map((a) => <li key={a.id}><Link href={`/anak/${a.id}`} className="font-bold text-primary underline">{a.nama}</Link></li>)}</ul>
+          <h2 className="mb-3 font-black">Anak saya</h2>
+          <ul className="space-y-2">
+            {anak.map((a) => (
+              <li key={a.id}><Link href={`/anak/${a.id}`} className="flex items-center justify-between rounded-2xl bg-bg px-4 py-3 font-black">{a.nama}<span className="text-sm text-primary">Lihat perkembangan</span></Link></li>
+            ))}
+          </ul>
         </div>
       )}
-      {u.role === "admin" && (
-        <div className="grid gap-2">
-          <Link href="/admin/akun" className="btn btn-soft">Akun & PIN</Link>
-          <Link href="/admin/verifikasi" className="btn btn-soft">Verifikasi pembayaran</Link>
-          <Link href="/persetujuan" className="btn btn-soft">Pengajuan izin/sakit</Link>
-          <Link href="/pengumuman" className="btn btn-soft">Pengumuman</Link>
-        </div>
+
+      {u.role !== "admin" && waAdmin && (
+        <a href={waAdmin} target="_blank" rel="noopener noreferrer" className="btn btn-soft w-full">Hubungi admin bimbel (WhatsApp)</a>
       )}
-      <Link href="/ganti-pin" className="btn btn-soft w-full">Ganti PIN</Link>
+      <InstallButton />
+      {!u.intip && <Link href="/ganti-pin" className="btn btn-soft w-full">Ganti PIN saya</Link>}
       <form action={keluarAction}><Kirim className="btn btn-warn w-full">Keluar</Kirim></form>
     </>
   );

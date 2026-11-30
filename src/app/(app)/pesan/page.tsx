@@ -13,7 +13,7 @@ export default async function Pesan({ searchParams }: { searchParams: SP }) {
   const tutor = aktif ? await whatsappTutorUntukMurid(db, u, aktif.id) : [];
   return (
     <>
-      <Title back="/beranda" ikon="chat">Pesan ke Tutor</Title>
+      <Title back="/beranda" ikon="chat">Pesan ke tutor</Title>
       <Pilih anak={anak} aktif={aktif?.id ?? 0} base="/pesan" />
       <p className="font-semibold text-muted">Pesan dikirim lewat WhatsApp.</p>
       {tutor.length === 0 && <p className="card p-4 font-semibold text-muted">Anak ini belum masuk kelas. Hubungi admin bimbel.</p>}

@@ -3,11 +3,11 @@
 import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db";
-import { AuthError, gantiPinSendiri, idAnakDariNama, loginOrtu, loginStaf, type SessionUser } from "@/lib/auth-core";
+import { AuthError, aturPinCadangan, gantiPinSendiri, idAnakDariNama, loginOrtu, loginStaf, type SessionUser } from "@/lib/auth-core";
 import { bacaExcel } from "@/lib/excel";
 import * as d from "@/lib/data";
 import { endSession, homeFor, ingatAnak, requireUser, startSession } from "@/lib/session";
-import { simpanBukti } from "@/lib/storage";
+import { simpanBukti, simpanFile } from "@/lib/storage";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const num = (f: FormData, k: string) => Number(f.get(k));
@@ -23,6 +23,7 @@ async function jalankan(
   fn: (u: SessionUser, db: ReturnType<typeof getDb>) => Promise<string | void>,
 ): Promise<never> {
   const u = await requireUser(...roles);
+  if (u.intip) balik(back, "err", "Mode cek hanya untuk melihat. Data tidak bisa diubah.");
   let pesan: string;
   try {
     pesan = (await fn(u, getDb())) ?? "Tersimpan.";
@@ -57,6 +58,7 @@ export async function loginAction(f: FormData) {
 
 export async function gantiPinAction(f: FormData) {
   const u = await requireUser();
+  if (u.intip) balik(homeFor(u.role), "err", "Mode cek tidak bisa mengganti PIN.");
   if (str(f, "pinBaru") !== str(f, "pinBaru2")) balik("/ganti-pin", "err", "PIN baru dan ulangi PIN tidak sama.");
   try {
     await gantiPinSendiri(getDb(), u.id, str(f, "pinLama"), str(f, "pinBaru"));
@@ -184,16 +186,14 @@ export async function buatAkunAction(f: FormData) {
 
 export async function aturPinAction(f: FormData) {
   await jalankan("/admin/akun", ["admin"], async (u, db) => {
-    const aksi = str(f, "aksi");
-    if (aksi === "reset") {
+    if (str(f, "aksi") === "reset") {
       await d.aturPin(db, u, num(f, "id"), { pin: "bawaan" });
       return "PIN dikembalikan ke 123456. Pengguna wajib menggantinya saat masuk.";
     }
-    const pin = str(f, "pin") || undefined;
-    const cadangan = str(f, "cadangan") || undefined;
-    if (!pin && !cadangan) throw new d.RuleError("Isi PIN baru atau PIN cadangan.");
-    await d.aturPin(db, u, num(f, "id"), { pin, cadangan });
-    return "PIN diperbarui.";
+    const pin = str(f, "pin");
+    if (!pin) throw new d.RuleError("Isi PIN baru 6 angka.");
+    await d.aturPin(db, u, num(f, "id"), { pin });
+    return "PIN diganti. Pengguna diminta membuat PIN sendiri saat masuk.";
   });
 }
 
@@ -339,5 +339,38 @@ export async function naikLevelAction(f: FormData) {
   await jalankan(`/tutor/kelas/${kelasId}`, ["tutor", "admin"], async (u, db) => {
     await d.naikLevel(db, u, num(f, "muridId"), num(f, "levelId"));
     return "Level murid dinaikkan.";
+  });
+}
+
+// ---------- Admin: pengaturan ----------
+
+const PG = "/admin/pengaturan";
+
+export async function profilBimbelAction(f: FormData) {
+  await jalankan(PG, ["admin"], async (u, db) => {
+    await d.simpanProfilBimbel(db, u, { nama: str(f, "nama"), alamat: str(f, "alamat"), whatsapp: str(f, "whatsapp") });
+    return "Profil bimbel disimpan.";
+  });
+}
+
+export async function qrisAction(f: FormData) {
+  await jalankan(PG, ["admin"], async (u, db) => {
+    const file = f.get("qris");
+    if (!(file instanceof File) || file.size === 0) throw new d.RuleError("Pilih foto QRIS.");
+    const ext = TIPE[file.type];
+    if (!ext) throw new d.RuleError("QRIS harus berupa gambar JPG, PNG, atau WebP.");
+    if (file.size > 5 * 1024 * 1024) throw new d.RuleError("Ukuran gambar maksimal 5 MB.");
+    const kunci = `qris/cabang-${u.cabangId}-${Date.now()}.${ext}`;
+    await simpanFile(kunci, Buffer.from(await file.arrayBuffer()), file.type);
+    await d.simpanQris(db, u, kunci);
+    return "QRIS diperbarui. Orang tua langsung melihat QRIS baru di menu Bayar SPP.";
+  });
+}
+
+export async function pinCadanganAction(f: FormData) {
+  await jalankan(PG, ["admin"], async (u, db) => {
+    if (str(f, "pin") !== str(f, "pin2")) throw new d.RuleError("PIN cadangan dan ulangi PIN tidak sama.");
+    await aturPinCadangan(db, u, str(f, "pin"));
+    return "PIN cadangan diganti.";
   });
 }

@@ -4,7 +4,7 @@ import { createDb, type DB } from "@/db";
 import { migrateDb } from "@/db/migrate";
 import { seed, DEMO_PIN } from "@/db/seed";
 import { absensi, cabang, murid, pengajuanIzin, users } from "@/db/schema";
-import { gantiPinSendiri, loginOrtu, loginStaf, type SessionUser } from "./auth-core";
+import { aturPinCadangan, gantiPinSendiri, loginOrtu, loginStaf, type SessionUser } from "./auth-core";
 import { bacaExcel, templateExcel } from "./excel";
 import writeXlsxFile from "write-excel-file/node";
 import * as d from "./data";
@@ -200,28 +200,38 @@ describe("login nama + PIN", () => {
     await expect(loginStaf(db, "Orang Tua 1", DEMO_PIN)).rejects.toThrow(/salah/);
   });
 
-  it("akun baru: PIN awal 123456 dan cadangan 67890, wajib ganti PIN; PIN bisa diganti dan diatur admin", async () => {
+  it("akun baru: PIN awal 123456, wajib ganti PIN; admin bisa reset/atur PIN", async () => {
     const admin = sess(s.admin);
     await d.buatAkun(db, admin, { role: "tutor", nama: "Kak Baru" });
     await expect(d.buatAkun(db, admin, { role: "tutor", nama: "kak baru" })).rejects.toThrow(d.RuleError); // nama unik
     const a = await loginStaf(db, "Kak Baru", "123456");
     expect(a.wajibGantiPin).toBe(true);
-    const c = await loginStaf(db, "Kak Baru", "67890");
-    expect(c.wajibGantiPin).toBe(true);
-    await expect(gantiPinSendiri(db, a.id, "123456", "123456")).rejects.toThrow(); // tidak boleh PIN bawaan
+    await expect(gantiPinSendiri(db, a.id, "123456", "123456")).rejects.toThrow(); // tidak boleh PIN awal
     await gantiPinSendiri(db, a.id, "123456", "482910");
     await expect(loginStaf(db, "Kak Baru", "123456")).rejects.toThrow();
     expect((await loginStaf(db, "Kak Baru", "482910")).wajibGantiPin).toBe(false);
-    // Login lewat PIN cadangan memaksa ganti PIN lagi.
-    expect((await loginStaf(db, "Kak Baru", "67890")).wajibGantiPin).toBe(true);
-    // Admin mengganti cadangan; cadangan lama tidak berlaku.
-    await d.aturPin(db, admin, a.id, { cadangan: "55555" });
-    await expect(loginStaf(db, "Kak Baru", "67890")).rejects.toThrow();
-    expect((await loginStaf(db, "Kak Baru", "55555")).id).toBe(a.id);
-    // Reset ke bawaan.
     await d.aturPin(db, admin, a.id, { pin: "bawaan" });
     expect((await loginStaf(db, "Kak Baru", "123456")).wajibGantiPin).toBe(true);
+    await d.aturPin(db, admin, a.id, { pin: "777111" });
+    expect((await loginStaf(db, "Kak Baru", "777111")).wajibGantiPin).toBe(true);
     await expect(d.aturPin(db, sess(s.tutors[0]), a.id, { pin: "bawaan" })).rejects.toThrow(d.AccessError);
+  });
+
+  it("PIN cadangan pemilik: masuk mode cek ke akun ortu/guru, tidak ke admin; bisa diganti admin", async () => {
+    const ortu = await loginOrtu(db, "Aisyah", "67890");
+    expect(ortu.intip).toBe(true);
+    expect(ortu.wajibGantiPin).toBeFalsy();
+    expect(ortu.id).toBe(s.murid[0].ortuId);
+    expect((await loginStaf(db, "Kak Dimas", "67890")).intip).toBe(true);
+    await expect(loginStaf(db, "Bu Sari", "67890")).rejects.toThrow(/salah/); // tidak untuk admin
+    expect((await loginOrtu(db, "Aisyah", DEMO_PIN)).intip).toBeFalsy(); // PIN pribadi tetap normal
+    const admin = sess(s.admin);
+    await expect(aturPinCadangan(db, sess(s.tutors[0]), "24680")).rejects.toThrow();
+    await expect(aturPinCadangan(db, admin, "123456")).rejects.toThrow();
+    await aturPinCadangan(db, admin, "24680");
+    await expect(loginOrtu(db, "Aisyah", "67890")).rejects.toThrow(/salah/);
+    expect((await loginOrtu(db, "Aisyah", "24680")).intip).toBe(true);
+    await expect(aturPinCadangan(db, { ...admin, intip: true }, "13579")).rejects.toThrow();
   });
 
   it("dikunci 15 menit setelah 5 kali salah", async () => {
@@ -269,6 +279,12 @@ describe("admin: impor Excel", () => {
     expect((await d.listMurid(db, lina)).map((m) => m.nama)).toEqual(["Sari"]);
     const ortu = await loginOrtu(db, "sari", "123456");
     expect((await d.listMurid(db, ortu)).map((m) => m.nama).sort()).toEqual(["Rafi", "Sari"]);
+  });
+
+  it("profil bimbel & QRIS hanya oleh admin", async () => {
+    await d.simpanProfilBimbel(db, sess(s.admin), { nama: "Bimba Rainbow Kids", whatsapp: "+62 812-1111-2222" });
+    expect((await d.infoCabang(db, sess(s.admin)))?.whatsapp).toBe("081211112222");
+    await expect(d.simpanQris(db, sess(s.ortus[0]), "qris/x.png")).rejects.toThrow(d.AccessError);
   });
 
   it("template Excel bisa dibaca kembali dengan kolom lengkap", async () => {

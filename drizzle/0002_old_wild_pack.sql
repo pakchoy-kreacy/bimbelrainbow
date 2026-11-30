@@ -1,0 +1,1 @@
+ALTER TABLE "cabang" ADD COLUMN "pin_cadangan_hash" text;

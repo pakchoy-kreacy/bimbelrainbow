@@ -426,7 +426,7 @@ async function namaStafDipakai(db: DB, cabangId: number, nama: string) {
   return !!x;
 }
 
-/** Buat akun. PIN awal = 123456, PIN cadangan = 67890; pengguna wajib ganti PIN saat pertama masuk. */
+/** Buat akun. PIN awal = 123456; pengguna wajib ganti PIN saat pertama masuk. */
 export async function buatAkun(
   db: DB, u: SessionUser, p: { role: "ortu" | "tutor" | "admin"; nama: string; hp?: string | null; whatsapp?: string | null },
 ) {
@@ -449,26 +449,19 @@ export async function buatAkun(
   return { id: row.id };
 }
 
-/** Admin mengatur PIN utama dan/atau PIN cadangan seseorang. "bawaan" = kembalikan ke 123456 / 67890. */
-export async function aturPin(
-  db: DB, u: SessionUser, userId: number, p: { pin?: string | "bawaan"; cadangan?: string | "bawaan" },
-) {
+/** Admin mengatur PIN seseorang. "bawaan" = kembalikan ke PIN awal 123456 (wajib ganti saat masuk). */
+export async function aturPin(db: DB, u: SessionUser, userId: number, p: { pin: string | "bawaan" }) {
   butuhPeran(u, "admin");
   const [t] = await db.select().from(users).where(and(eq(users.id, userId), eq(users.cabangId, u.cabangId)));
   if (!t) throw new AccessError("Akun tidak ditemukan.");
-  const set: Partial<typeof users.$inferInsert> = { updatedAt: new Date(), gagalLogin: 0, terkunciSampai: null };
-  if (p.pin === "bawaan") { set.pinHash = null; set.wajibGantiPin = true; }
-  else if (p.pin) {
+  const set: Partial<typeof users.$inferInsert> = { updatedAt: new Date(), gagalLogin: 0, terkunciSampai: null, wajibGantiPin: true };
+  if (p.pin === "bawaan") set.pinHash = null;
+  else {
     if (!validPin(p.pin)) throw new RuleError("PIN harus 6 angka.");
-    set.pinHash = await hashPin(p.pin); set.wajibGantiPin = true;
-  }
-  if (p.cadangan === "bawaan") set.pinCadanganHash = null;
-  else if (p.cadangan) {
-    if (!/^\d{5,6}$/.test(p.cadangan)) throw new RuleError("PIN cadangan harus 5-6 angka.");
-    set.pinCadanganHash = await hashPin(p.cadangan);
+    set.pinHash = await hashPin(p.pin);
   }
   await db.update(users).set(set).where(eq(users.id, userId));
-  await audit(db, u, "atur_pin", "users", userId, { pin: !!p.pin, cadangan: !!p.cadangan });
+  await audit(db, u, "atur_pin", "users", userId, { reset: p.pin === "bawaan" });
 }
 
 export async function listAkun(db: DB, u: SessionUser) {
@@ -476,7 +469,6 @@ export async function listAkun(db: DB, u: SessionUser) {
   return db.select({
     id: users.id, role: users.role, nama: users.nama, hp: users.hp, aktif: users.aktif,
     pinBawaan: sql<boolean>`${users.pinHash} is null`,
-    cadanganBawaan: sql<boolean>`${users.pinCadanganHash} is null`,
     anak: sql<string | null>`(select string_agg(m.nama, ', ' order by m.nama) from murid m where m.ortu_id = "users"."id" and m.aktif)`,
   }).from(users).where(eq(users.cabangId, u.cabangId)).orderBy(asc(users.role), asc(users.nama));
 }
@@ -563,7 +555,7 @@ export type BarisImpor = {
 
 /**
  * Impor baris (dari Excel). Membuat level, tutor, kelas, dan akun orang tua bila belum ada.
- * Akun baru memakai PIN bawaan 123456 (cadangan 67890).
+ * Akun baru memakai PIN awal 123456.
  */
 export async function imporBaris(db: DB, u: SessionUser, rows: BarisImpor[]) {
   butuhPeran(u, "admin");
@@ -805,4 +797,24 @@ export async function naikLevel(db: DB, u: SessionUser, muridId: number, levelId
   await levelCabang(db, u, levelId);
   await db.update(murid).set({ levelId, updatedAt: new Date() }).where(eq(murid.id, m.id));
   await audit(db, u, "naik_level", "murid", m.id, { dari: m.levelId, ke: levelId });
+}
+
+// ---------- Admin: pengaturan bimbel ----------
+
+export async function simpanProfilBimbel(db: DB, u: SessionUser, p: { nama: string; alamat?: string | null; whatsapp?: string | null }) {
+  butuhPeran(u, "admin");
+  const nama = normalNama(p.nama);
+  if (!nama) throw new RuleError("Nama bimbel wajib diisi.");
+  const { cabang } = await import("@/db/schema");
+  await db.update(cabang).set({
+    nama, alamat: p.alamat?.trim() || null, whatsapp: p.whatsapp ? normalisasiHp(p.whatsapp) : null, updatedAt: new Date(),
+  }).where(eq(cabang.id, u.cabangId));
+  await audit(db, u, "ubah_profil_bimbel", "cabang", u.cabangId);
+}
+
+export async function simpanQris(db: DB, u: SessionUser, kunciFile: string) {
+  butuhPeran(u, "admin");
+  const { cabang } = await import("@/db/schema");
+  await db.update(cabang).set({ qrisUrl: kunciFile, updatedAt: new Date() }).where(eq(cabang.id, u.cabangId));
+  await audit(db, u, "ganti_qris", "cabang", u.cabangId);
 }

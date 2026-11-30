@@ -32,3 +32,27 @@ export async function bacaBukti(nama: string): Promise<{ body: BodyInit; content
     return null;
   }
 }
+
+/** Berkas umum (mis. gambar QRIS) dengan kunci "folder/nama.ext". */
+export async function simpanFile(kunci: string, data: Buffer, contentType: string) {
+  if (useBlob()) {
+    await put(kunci, data, { access: "private", contentType, addRandomSuffix: false, allowOverwrite: true });
+    return;
+  }
+  const p = path.join(process.cwd(), "storage", kunci);
+  await mkdir(path.dirname(p), { recursive: true });
+  await writeFile(p, data);
+}
+
+export async function bacaFile(kunci: string): Promise<{ body: BodyInit; contentType?: string } | null> {
+  if (useBlob()) {
+    const r = await get(kunci, { access: "private" });
+    if (!r || r.statusCode !== 200) return null;
+    return { body: r.stream as unknown as BodyInit, contentType: r.blob.contentType };
+  }
+  try {
+    return { body: new Uint8Array(await readFile(path.join(process.cwd(), "storage", kunci))) };
+  } catch {
+    return null;
+  }
+}

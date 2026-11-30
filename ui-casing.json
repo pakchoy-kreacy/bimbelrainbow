@@ -1,0 +1,7 @@
+{
+  "lang": "id",
+  "default": "sentence",
+  "roles": {},
+  "names": ["Rainbow Kids", "Bimba Rainbow Kids", "Griya Bekasi Permai", "SPP", "PIN", "QRIS", "WhatsApp", "Excel", "Activity Time", "HP", "Ayah Bunda"],
+  "ignore": ["src/db/seed.ts", "**/*.test.ts"]
+}

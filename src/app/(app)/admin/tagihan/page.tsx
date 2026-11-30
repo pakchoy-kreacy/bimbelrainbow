@@ -27,7 +27,7 @@ export default async function TagihanAdmin({ searchParams }: { searchParams: SP 
         {daftar.map((t) => (
           <li key={t.id} className="card flex items-center justify-between gap-2 p-4">
             <div><div className="font-bold">{t.murid}</div><div className="text-sm text-muted">{periodeIndo(t.periode)} · {rupiah(t.jumlah)} · {LABEL[t.status]}</div></div>
-            {t.status !== "lunas" && <form action={lunasManualAction}><input type="hidden" name="id" value={t.id} /><Kirim className="btn btn-soft !min-h-10 !px-3 text-sm">Lunas (tunai)</Kirim></form>}
+            {t.status !== "lunas" && <form action={lunasManualAction}><input type="hidden" name="id" value={t.id} /><Kirim className="btn btn-sm btn-soft whitespace-nowrap">Lunas tunai</Kirim></form>}
           </li>
         ))}
       </ul>

@@ -1,10 +1,14 @@
 import bcrypt from "bcryptjs";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { DB } from "@/db";
-import { murid, users } from "@/db/schema";
+import { cabang, logAudit, murid, users } from "@/db/schema";
 
 export type Role = "ortu" | "tutor" | "admin";
-export type SessionUser = { id: number; role: Role; cabangId: number; nama: string; wajibGantiPin?: boolean };
+export type SessionUser = {
+  id: number; role: Role; cabangId: number; nama: string; wajibGantiPin?: boolean;
+  /** true = masuk lewat PIN cadangan pemilik: hanya boleh melihat. */
+  intip?: boolean;
+};
 
 export class AuthError extends Error {}
 
@@ -28,12 +32,16 @@ export async function hashPin(pin: string) {
 
 type UserRow = typeof users.$inferSelect;
 
-/** Cocokkan PIN utama atau PIN cadangan. null hash = PIN bawaan. */
-async function cocokPin(u: UserRow, pin: string): Promise<"utama" | "cadangan" | null> {
-  const utama = u.pinHash ? await bcrypt.compare(pin, u.pinHash) : pin === PIN_BAWAAN;
-  if (utama) return "utama";
-  const cad = u.pinCadanganHash ? await bcrypt.compare(pin, u.pinCadanganHash) : pin === PIN_CADANGAN_BAWAAN;
-  return cad ? "cadangan" : null;
+/** PIN pribadi pengguna. null hash = PIN awal 123456. */
+async function cocokPin(u: UserRow, pin: string) {
+  return u.pinHash ? bcrypt.compare(pin, u.pinHash) : pin === PIN_BAWAAN;
+}
+
+/** PIN cadangan pemilik (per cabang). null hash = 67890. */
+async function cocokCadangan(db: DB, cabangId: number, pin: string) {
+  const [c] = await db.select({ h: cabang.pinCadanganHash }).from(cabang).where(eq(cabang.id, cabangId));
+  if (!c) return false;
+  return c.h ? bcrypt.compare(pin, c.h) : pin === PIN_CADANGAN_BAWAAN;
 }
 
 async function cekDanMasuk(db: DB, kandidat: UserRow[], pin: string): Promise<SessionUser> {
@@ -43,11 +51,19 @@ async function cekDanMasuk(db: DB, kandidat: UserRow[], pin: string): Promise<Se
   const sekarang = new Date();
   for (const u of aktif) {
     if (u.terkunciSampai && u.terkunciSampai > sekarang) continue;
-    const hasil = await cocokPin(u, pin);
-    if (!hasil) continue;
-    const wajib = u.wajibGantiPin || hasil === "cadangan" || !u.pinHash;
-    await db.update(users).set({ gagalLogin: 0, terkunciSampai: null, wajibGantiPin: wajib }).where(eq(users.id, u.id));
-    return { id: u.id, role: u.role, cabangId: u.cabangId, nama: u.nama, wajibGantiPin: wajib };
+    if (await cocokPin(u, pin)) {
+      const wajib = u.wajibGantiPin || !u.pinHash;
+      await db.update(users).set({ gagalLogin: 0, terkunciSampai: null, wajibGantiPin: wajib }).where(eq(users.id, u.id));
+      return { id: u.id, role: u.role, cabangId: u.cabangId, nama: u.nama, wajibGantiPin: wajib };
+    }
+  }
+  // PIN cadangan pemilik: masuk "mode cek" (hanya lihat) ke akun ortu/guru, tidak untuk akun admin.
+  for (const u of aktif) {
+    if (u.role === "admin" || (u.terkunciSampai && u.terkunciSampai > sekarang)) continue;
+    if (await cocokCadangan(db, u.cabangId, pin)) {
+      await db.insert(logAudit).values({ cabangId: u.cabangId, userId: u.id, aksi: "masuk_mode_cek", entitas: "users", entitasId: u.id });
+      return { id: u.id, role: u.role, cabangId: u.cabangId, nama: u.nama, intip: true };
+    }
   }
   // Semua kandidat gagal: catat percobaan gagal.
   for (const u of aktif) {
@@ -62,6 +78,15 @@ async function cekDanMasuk(db: DB, kandidat: UserRow[], pin: string): Promise<Se
     throw new AuthError("Terlalu banyak percobaan. Coba lagi 15 menit lagi.");
   }
   throw gagal;
+}
+
+/** Admin mengganti PIN cadangan pemilik untuk cabangnya. */
+export async function aturPinCadangan(db: DB, admin: SessionUser, pinBaru: string) {
+  if (admin.role !== "admin" || admin.intip) throw new AuthError("Hanya admin.");
+  if (!/^\d{5,6}$/.test(pinBaru)) throw new AuthError("PIN cadangan harus 5-6 angka.");
+  if (pinBaru === PIN_BAWAAN) throw new AuthError("PIN cadangan tidak boleh sama dengan PIN awal 123456.");
+  await db.update(cabang).set({ pinCadanganHash: await hashPin(pinBaru), updatedAt: new Date() }).where(eq(cabang.id, admin.cabangId));
+  await db.insert(logAudit).values({ cabangId: admin.cabangId, userId: admin.id, aksi: "ganti_pin_cadangan", entitas: "cabang", entitasId: admin.cabangId });
 }
 
 /** Login orang tua: nama anak (tanpa beda huruf besar/kecil) + PIN. */

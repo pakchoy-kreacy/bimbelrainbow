@@ -64,7 +64,7 @@ export default async function KelasPage({ params, searchParams }: { params: Prom
           <form action={nilaiAction} className="flex gap-2">
             <input type="hidden" name="kelasId" value={kelasId} /><input type="hidden" name="muridId" value={p.murid.id} />
             <input name="judul" placeholder="Judul tes" aria-label="Judul tes" className="input" />
-            <input name="nilai" type="number" min={0} max={100} required placeholder="0-100" aria-label="Nilai" className="input !w-24" />
+            <input name="nilai" type="number" min={0} max={100} required placeholder="Nilai" aria-label="Nilai 0 sampai 100" className="input !w-24 text-center" />
             <Kirim className="btn !px-4">Simpan</Kirim>
           </form>
           {p.modul.some((m) => !m.selesai) && (
@@ -73,7 +73,7 @@ export default async function KelasPage({ params, searchParams }: { params: Prom
               <select name="modulId" aria-label="Modul selesai" className="input">
                 {p.modul.filter((m) => !m.selesai).map((m) => <option key={m.id} value={m.id}>{m.nama}</option>)}
               </select>
-              <Kirim className="btn btn-soft !px-4 whitespace-nowrap">Selesai</Kirim>
+              <Kirim className="btn btn-soft !px-4 whitespace-nowrap">Tandai selesai</Kirim>
             </form>
           )}
           <form action={catatanAction} className="space-y-2">

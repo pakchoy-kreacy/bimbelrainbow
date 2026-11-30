@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { PilihFile } from "@/components/pilih-file";
 import { Kirim } from "@/components/kirim";
 import { arsipMuridAction, buatMuridAction, imporAction } from "@/app/actions";
 import { getDb } from "@/db";
 import { daftarOrtu, listKelas, listMurid } from "@/lib/data";
 import { requireUser } from "@/lib/session";
+import { PANDUAN_KOLOM } from "@/lib/excel";
 import { Flash, Title, type SP } from "@/components/ui";
 import { Ikon } from "@/components/icons";
 
@@ -19,13 +21,21 @@ export default async function MuridPage({ searchParams }: { searchParams: SP }) 
 
       <form action={imporAction} className="card space-y-3 p-5">
         <h2 className="text-lg font-black">Impor dari Excel</h2>
-        <p className="text-sm font-semibold text-muted">
-          Kolom: Nama Anak, Nama Orang Tua, No HP Orang Tua, Kelas, Level, Tutor, Tanggal Lahir.
-          Kelas, level, guru, dan akun orang tua yang belum ada dibuat otomatis (PIN awal 123456).
-        </p>
+        <ol className="space-y-1 text-sm font-semibold">
+          <li><b>1.</b> Unduh template, isi lembar <b>Murid</b> (satu baris satu anak).</li>
+          <li><b>2.</b> Simpan sebagai .xlsx, lalu pilih file di bawah dan ketuk Impor.</li>
+          <li><b>3.</b> Kelas, level, guru, dan akun orang tua yang belum ada dibuat otomatis dengan PIN awal 123456.</li>
+        </ol>
+        <details className="rounded-2xl bg-bg p-3">
+          <summary className="cursor-pointer text-sm font-black text-primary">Penjelasan tiap kolom</summary>
+          <dl className="mt-2 space-y-2 text-sm">
+            {PANDUAN_KOLOM.map(([k, w, d]) => (
+              <div key={k}><dt className="font-black">{k} <span className="font-bold text-muted">({w})</span></dt><dd className="font-semibold text-muted">{d}</dd></div>
+            ))}
+          </dl>
+        </details>
         <Link href="/api/template-impor" className="btn btn-soft w-full" prefetch={false}><Ikon n="unduh" /> Unduh template Excel</Link>
-        <input name="excel" type="file" required accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-          aria-label="File Excel" className="input !pt-3" />
+        <PilihFile name="excel" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" label="Pilih file Excel (.xlsx)" ikon="catatan" />
         <Kirim className="btn w-full">Impor</Kirim>
       </form>
 
