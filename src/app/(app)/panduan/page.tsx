@@ -9,22 +9,22 @@ const ADMIN: Bagian[] = [
     <>Buka <Link className="font-black text-primary underline" href="/admin/pengaturan">Pengaturan</Link>: pasang QRIS, isi WhatsApp admin, ganti PIN cadangan.</>,
     <>Buka <Link className="font-black text-primary underline" href="/admin/akun">Akun & PIN</Link>: tambah akun setiap guru.</>,
     <>Buka <Link className="font-black text-primary underline" href="/admin/kelas">Kelas</Link>: buat level, isi modul tiap level, buat kelas, pilih guru, tambah jadwal.</>,
-    <>Buka <Link className="font-black text-primary underline" href="/admin/murid">Murid</Link>: unduh template Excel, isi data murid, lalu impor. Akun orang tua dibuat otomatis.</>,
+    <>Buka <Link className="font-black text-primary underline" href="/admin/murid">Murid</Link>: unduh template Excel, isi nama anak dan kelas, lalu impor. Setiap anak otomatis bisa dipakai orang tuanya untuk masuk.</>,
     <>Buka <Link className="font-black text-primary underline" href="/admin/tagihan">SPP</Link>: buat tagihan bulan ini untuk semua murid.</>,
   ]},
   { judul: "Membagikan ke orang tua", langkah: [
     "Kirim alamat aplikasi lewat grup WhatsApp kelas.",
-    "Cara masuk orang tua: tab Orang Tua, ketik nama anak persis seperti di data bimbel, PIN 123456.",
+    "Cara masuk orang tua: tab Orang tua, pilih kelas, pilih nama anak, PIN 123456.",
     "Saat pertama masuk, orang tua wajib membuat PIN sendiri.",
-    "Orang tua lupa PIN: Akun & PIN, cari namanya, ketuk Lupa PIN, lalu Reset ke 123456.",
+    "Orang tua lupa PIN: Akun & PIN, cari nama anak, ketuk Lupa PIN, lalu Reset ke 123456.",
   ]},
   { judul: "Rutin setiap bulan", langkah: [
     "Awal bulan: buat tagihan SPP di menu SPP.",
     "Setiap hari: cek Dasbor. Bukti bayar yang masuk dicocokkan dengan mutasi rekening, lalu ketuk Lunas.",
-    "Pembayaran tunai: menu SPP, ketuk Lunas (tunai) di nama murid.",
+    "Pembayaran tunai: menu SPP, ketuk Lunas tunai di nama murid.",
   ]},
   { judul: "Mengecek akun orang tua atau guru", langkah: [
-    "Di halaman masuk, pilih tab sesuai akun, isi nama, lalu masukkan PIN cadangan pemilik.",
+    "Di halaman masuk, pilih tab sesuai akun, pilih nama, lalu masukkan PIN cadangan pemilik.",
     "Anda masuk dalam mode cek: hanya melihat, tidak bisa mengubah data. Ketuk Selesai untuk keluar.",
   ]},
 ];

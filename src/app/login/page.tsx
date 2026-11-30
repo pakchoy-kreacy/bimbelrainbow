@@ -10,6 +10,8 @@ import { SkyDecor } from "@/components/sky-decor";
 import { getUser, homeFor } from "@/lib/session";
 import { getDb } from "@/db";
 import { namaStafLogin } from "@/lib/auth-core";
+import { daftarMasukAnak } from "@/lib/data";
+import { PilihAnak } from "@/components/pilih-anak";
 
 type SP = Promise<{ err?: string; msg?: string; peran?: string }>;
 
@@ -19,6 +21,7 @@ export default async function Login({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const staf = sp.peran === "staf";
   const daftarStaf = staf ? await namaStafLogin(getDb()) : [];
+  const daftarAnak = staf ? [] : await daftarMasukAnak(getDb());
   return (
     <main className="sky relative min-h-dvh overflow-hidden">
       <SkyDecor />
@@ -51,20 +54,21 @@ export default async function Login({ searchParams }: { searchParams: SP }) {
 
           <form action={loginAction} className="space-y-4">
             <input type="hidden" name="peran" value={staf ? "staf" : "ortu"} />
-            <div>
-              <label className="label" htmlFor="nama">{staf ? "Pilih nama Anda" : "Nama anak"}</label>
-              {staf ? (
+            {staf ? (
+              <div>
+                <label className="label" htmlFor="nama">Pilih nama Anda</label>
                 <select id="nama" name="nama" required defaultValue="" className="input">
                   <option value="" disabled>Pilih nama</option>
                   {daftarStaf.map((x) => (
                     <option key={x.nama} value={x.nama}>{x.nama}{x.role === "admin" ? " (Admin)" : ""}</option>
                   ))}
                 </select>
-              ) : (
-                <input id="nama" name="nama" required autoComplete="username" autoCapitalize="words" className="input"
-                  placeholder="Nama panggilan di bimbel" />
-              )}
-            </div>
+              </div>
+            ) : daftarAnak.length ? (
+              <PilihAnak data={daftarAnak} />
+            ) : (
+              <p className="rounded-2xl bg-sun-soft p-4 font-bold">Data murid belum diisi. Hubungi admin bimbel.</p>
+            )}
             <div>
               <label className="label" htmlFor="pin">PIN</label>
               <PinInput id="pin" name="pin" />

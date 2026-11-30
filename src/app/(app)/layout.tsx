@@ -4,6 +4,10 @@ import { requireUser } from "@/lib/session";
 import { BottomNav, type NavItem } from "@/components/bottom-nav";
 import { SkyDecor } from "@/components/sky-decor";
 import { keluarAction } from "@/app/actions";
+import Link from "next/link";
+import { getDb } from "@/db";
+import { notifikasi } from "@/lib/data";
+import { Ikon3D } from "@/components/ikon3d";
 
 const NAV: Record<string, NavItem[]> = {
   ortu: [
@@ -32,6 +36,7 @@ const PERAN = { ortu: "Orang tua", tutor: "Guru", admin: "Admin" } as const;
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const u = await requireUser();
   if (u.wajibGantiPin) redirect("/ganti-pin");
+  const jumlahNotif = (await notifikasi(getDb(), u)).filter((n) => n.baru).length;
   return (
     <div className="mx-auto min-h-dvh max-w-xl pb-32">
       {u.intip && (
@@ -44,10 +49,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <SkyDecor />
         <div className="relative flex items-center gap-3">
           <Image src="/brand/logo.jpg" alt="Rainbow Kids" width={52} height={52} className="rounded-2xl border-[3px] border-white" />
-          <div className="leading-tight">
+          <div className="flex-1 leading-tight">
             <div className="text-lg font-black">Rainbow Kids</div>
             <div className="text-sm font-bold text-white/85">{PERAN[u.role]} · {u.nama}</div>
           </div>
+          <Link href="/notifikasi" aria-label={jumlahNotif ? `Notifikasi, ${jumlahNotif} baru` : "Notifikasi"}
+            className="relative grid h-12 w-12 place-items-center rounded-2xl bg-white/20 transition-transform active:scale-90">
+            <Ikon3D n="bel" size={30} />
+            {jumlahNotif > 0 && (
+              <span className="absolute -right-1 -top-1 grid h-6 min-w-6 place-items-center rounded-full border-2 border-sky-2 bg-pink px-1 text-xs font-black text-white">
+                {jumlahNotif > 99 ? "99+" : jumlahNotif}
+              </span>
+            )}
+          </Link>
         </div>
       </header>
       <main className="masuk relative -mt-14 space-y-4 px-4">{children}</main>

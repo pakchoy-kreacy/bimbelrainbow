@@ -198,12 +198,12 @@ export async function aturPinAction(f: FormData) {
 }
 
 export async function buatMuridAction(f: FormData) {
-  await jalankan("/admin/murid", ["admin"], async (u, db) => {
+  const back = str(f, "kembali") || "/admin/murid";
+  await jalankan(back, ["admin", "tutor"], async (u, db) => {
     const k = num(f, "kelasId");
-    await d.buatMurid(db, u, {
-      nama: str(f, "nama"), tglLahir: str(f, "tglLahir") || null, ortuId: num(f, "ortuId"), kelasId: k > 0 ? k : null,
-    });
-    return "Murid ditambahkan.";
+    const nama = str(f, "nama");
+    await d.tambahAnak(db, u, { nama, tglLahir: str(f, "tglLahir") || null, kelasId: k > 0 ? k : null, hp: str(f, "hp") || null });
+    return `${nama} ditambahkan. Orang tua masuk dengan nama "${nama}" dan PIN 123456.`;
   });
 }
 
@@ -215,7 +215,8 @@ export async function arsipMuridAction(f: FormData) {
 }
 
 export async function imporAction(f: FormData) {
-  await jalankan("/admin/murid", ["admin"], async (u, db) => {
+  const back = str(f, "kembali") || "/admin/murid";
+  await jalankan(back, ["admin", "tutor"], async (u, db) => {
     const file = f.get("excel");
     if (!(file instanceof File) || file.size === 0) throw new d.RuleError("Pilih file Excel (.xlsx).");
     if (file.size > 5 * 1024 * 1024) throw new d.RuleError("File maksimal 5 MB.");
@@ -229,7 +230,7 @@ export async function imporAction(f: FormData) {
     if (!hasil.rows.length) throw new d.RuleError("File tidak berisi data.");
     const r = await d.imporBaris(db, u, hasil.rows);
     const b = r.dibuat;
-    const ringkas = `${b.murid} murid, ${b.ortu} orang tua, ${b.tutor} tutor, ${b.kelas} kelas, ${b.level} level baru.`;
+    const ringkas = `${b.murid} murid ditambahkan${b.kelas ? `, ${b.kelas} kelas baru` : ""}${b.tutor ? `, ${b.tutor} guru baru` : ""}${b.level ? `, ${b.level} level baru` : ""}. PIN awal semua anak 123456.`;
     return `Impor selesai: ${ringkas}${r.galat.length ? ` Dilewati: ${r.galat.join(" ")}` : ""}`;
   });
 }

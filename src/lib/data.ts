@@ -549,7 +549,7 @@ export async function arsipkanMurid(db: DB, u: SessionUser, id: number) {
 }
 
 export type BarisImpor = {
-  namaAnak: string; namaOrtu: string; hpOrtu?: string | null;
+  namaAnak: string; namaOrtu?: string | null; hpOrtu?: string | null;
   kelas?: string | null; level?: string | null; tutor?: string | null; tglLahir?: string | null;
 };
 
@@ -558,15 +558,15 @@ export type BarisImpor = {
  * Akun baru memakai PIN awal 123456.
  */
 export async function imporBaris(db: DB, u: SessionUser, rows: BarisImpor[]) {
-  butuhPeran(u, "admin");
+  butuhPeran(u, "admin", "tutor");
+  if (u.role === "tutor") return imporBarisGuru(db, u, rows);
   const galat: string[] = [];
-  const dibuat = { murid: 0, ortu: 0, tutor: 0, kelas: 0, level: 0 };
+  const dibuat = { murid: 0, tutor: 0, kelas: 0, level: 0 };
   const sama = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
   for (const [i, r] of rows.entries()) {
     const no = i + 2; // baris 1 = judul kolom
     const namaAnak = normalNama(r.namaAnak ?? "");
-    const namaOrtu = normalNama(r.namaOrtu ?? "");
-    if (!namaAnak || !namaOrtu) { galat.push(`Baris ${no}: Nama Anak dan Nama Orang Tua wajib diisi.`); continue; }
+    if (!namaAnak) { galat.push(`Baris ${no}: Nama Anak wajib diisi.`); continue; }
     if (await namaAnakDipakai(db, u.cabangId, namaAnak)) { galat.push(`Baris ${no}: anak "${namaAnak}" sudah ada, dilewati.`); continue; }
     try {
       // Level
@@ -604,18 +604,8 @@ export async function imporBaris(db: DB, u: SessionUser, rows: BarisImpor[]) {
           kelasId = nk.id; dibuat.kelas++;
         }
       }
-      // Orang tua: cocokkan nomor HP, lalu nama.
-      const hp = r.hpOrtu ? normalisasiHp(String(r.hpOrtu)) : null;
-      let [ortu] = hp
-        ? await db.select().from(users).where(and(eq(users.hp, hp), eq(users.role, "ortu"), eq(users.cabangId, u.cabangId)))
-        : await db.select().from(users).where(and(eq(users.role, "ortu"), eq(users.cabangId, u.cabangId),
-          sql`lower(${users.nama}) = ${namaOrtu.toLowerCase()}`));
-      if (!ortu) {
-        const a = await buatAkun(db, u, { role: "ortu", nama: namaOrtu, hp });
-        [ortu] = await db.select().from(users).where(eq(users.id, a.id));
-        dibuat.ortu++;
-      }
-      await buatMurid(db, u, { nama: namaAnak, ortuId: ortu.id, kelasId, levelId, tglLahir: r.tglLahir ?? null });
+      // Satu anak = satu akun masuk (orang tua masuk dengan nama anak).
+      await tambahAnak(db, u, { nama: namaAnak, kelasId, levelId, tglLahir: r.tglLahir ?? null, hp: r.hpOrtu ?? null, namaOrtu: r.namaOrtu ?? null });
       dibuat.murid++;
     } catch (e) {
       if (e instanceof RuleError || e instanceof AccessError) galat.push(`Baris ${no}: ${e.message}`);
@@ -817,4 +807,115 @@ export async function simpanQris(db: DB, u: SessionUser, kunciFile: string) {
   const { cabang } = await import("@/db/schema");
   await db.update(cabang).set({ qrisUrl: kunciFile, updatedAt: new Date() }).where(eq(cabang.id, u.cabangId));
   await audit(db, u, "ganti_qris", "cabang", u.cabangId);
+}
+
+/** Tambah anak beserta akun masuknya (orang tua masuk dengan nama anak, PIN awal 123456). */
+export async function tambahAnak(
+  db: DB, u: SessionUser,
+  p: { nama: string; kelasId?: number | null; levelId?: number | null; tglLahir?: string | null; hp?: string | null; namaOrtu?: string | null },
+) {
+  butuhPeran(u, "admin", "tutor");
+  const nama = normalNama(p.nama);
+  if (!nama) throw new RuleError("Nama anak wajib diisi.");
+  if (u.role === "tutor") {
+    if (!p.kelasId) throw new RuleError("Pilih kelas.");
+    await kelasKelolaan(db, u, p.kelasId);
+  }
+  if (await namaAnakDipakai(db, u.cabangId, nama)) {
+    throw new RuleError(`Nama anak "${nama}" sudah ada. Tambahkan inisial, mis. "${nama} R.", karena nama dipakai untuk masuk.`);
+  }
+  let hp = p.hp ? normalisasiHp(String(p.hp)) : null;
+  if (hp) {
+    const [dipakai] = await db.select({ id: users.id }).from(users).where(eq(users.hp, hp));
+    if (dipakai) hp = null; // nomor sama (mis. kakak-adik) cukup disimpan di akun pertama
+  }
+  const [akun] = await db.insert(users).values({
+    cabangId: u.cabangId, role: "ortu", nama: normalNama(p.namaOrtu ?? "") || `Orang tua ${nama}`, hp,
+  }).returning({ id: users.id });
+  let levelId = p.levelId ?? null;
+  if (p.kelasId && !levelId) {
+    const [k] = await db.select().from(kelas).where(and(eq(kelas.id, p.kelasId), eq(kelas.cabangId, u.cabangId)));
+    if (!k) throw new AccessError("Kelas tidak ditemukan.");
+    levelId = k.levelId;
+  }
+  const [row] = await db.insert(murid).values({
+    cabangId: u.cabangId, nama, tglLahir: p.tglLahir || null, ortuId: akun.id, levelId,
+  }).returning({ id: murid.id });
+  if (p.kelasId) await db.insert(kelasMurid).values({ kelasId: p.kelasId, muridId: row.id });
+  await audit(db, u, "tambah_anak", "murid", row.id);
+  return row.id;
+}
+
+/** Impor oleh guru: hanya ke kelasnya sendiri, tanpa membuat kelas/level/guru baru. */
+async function imporBarisGuru(db: DB, u: SessionUser, rows: BarisImpor[]) {
+  const kelasSaya = await db.select().from(kelas).where(and(eq(kelas.cabangId, u.cabangId), eq(kelas.tutorId, u.id)));
+  const galat: string[] = [];
+  const dibuat = { murid: 0, tutor: 0, kelas: 0, level: 0 };
+  for (const [i, r] of rows.entries()) {
+    const no = i + 2;
+    const namaAnak = normalNama(r.namaAnak ?? "");
+    if (!namaAnak) { galat.push(`Baris ${no}: Nama Anak wajib diisi.`); continue; }
+    const k = r.kelas?.trim()
+      ? kelasSaya.find((x) => x.nama.toLowerCase() === normalNama(r.kelas!).toLowerCase())
+      : kelasSaya.length === 1 ? kelasSaya[0] : undefined;
+    if (!k) { galat.push(`Baris ${no}: isi kolom Kelas dengan nama kelas Anda.`); continue; }
+    try {
+      await tambahAnak(db, u, { nama: namaAnak, kelasId: k.id, tglLahir: r.tglLahir ?? null, hp: r.hpOrtu ?? null });
+      dibuat.murid++;
+    } catch (e) {
+      if (e instanceof RuleError || e instanceof AccessError) galat.push(`Baris ${no}: ${e.message}`);
+      else throw e;
+    }
+  }
+  await audit(db, u, "impor_excel_guru", "murid", null, { ...dibuat, galat: galat.length });
+  return { dibuat, galat };
+}
+
+/** Daftar kelas + nama anak untuk dropdown halaman masuk (permintaan pemilik). */
+export async function daftarMasukAnak(db: DB) {
+  const rows = await db.select({ anak: murid.nama, kelas: kelas.nama }).from(murid)
+    .leftJoin(kelasMurid, eq(kelasMurid.muridId, murid.id))
+    .leftJoin(kelas, eq(kelas.id, kelasMurid.kelasId))
+    .where(eq(murid.aktif, true));
+  const peta = new Map<string, Set<string>>();
+  for (const r of rows) {
+    const k = r.kelas ?? "Belum ada kelas";
+    if (!peta.has(k)) peta.set(k, new Set());
+    peta.get(k)!.add(r.anak);
+  }
+  return [...peta.entries()].sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, s]) => ({ kelas: k, anak: [...s].sort((a, b) => a.localeCompare(b)) }));
+}
+
+// ---------- Notifikasi (lonceng) ----------
+
+export type Notif = { judul: string; isi: string; href: string; ikon: string; waktu: Date | null; baru: boolean };
+
+/** Kotak notifikasi dihitung dari data yang ada: hal yang menunggu tindakan atau kabar baru. */
+export async function notifikasi(db: DB, u: SessionUser): Promise<Notif[]> {
+  const out: Notif[] = [];
+  if (u.role === "admin" || u.role === "tutor") {
+    for (const r of await listIzin(db, u, "menunggu")) {
+      out.push({ judul: `Pengajuan ${r.jenis}: ${r.murid}`, isi: `${r.kelas} · ${r.alasan}`, href: "/persetujuan", ikon: "sakit", waktu: r.createdAt, baru: true });
+    }
+  }
+  if (u.role === "admin") {
+    for (const p of await listPembayaranMenunggu(db, u)) {
+      out.push({ judul: `Bukti bayar SPP: ${p.murid}`, isi: `Periode ${p.periode}, cek lalu tandai lunas`, href: "/admin/verifikasi", ikon: "uang", waktu: p.createdAt, baru: true });
+    }
+  }
+  if (u.role === "ortu") {
+    const seminggu = new Date(Date.now() - 7 * 864e5);
+    const izin = await listIzin(db, u);
+    for (const r of izin.filter((x) => x.status !== "menunggu" && x.createdAt > seminggu)) {
+      out.push({ judul: `Izin ${r.murid} ${r.status}`, isi: `${r.jenis} ${r.tanggal}`, href: `/izin?anak=${r.muridId}`, ikon: r.status === "disetujui" ? "centang" : "sakit", waktu: r.createdAt, baru: true });
+    }
+    for (const t of (await listTagihan(db, u)).filter((x) => x.status === "belum")) {
+      out.push({ judul: `SPP ${t.murid} belum dibayar`, isi: `Periode ${t.periode}, jatuh tempo ${t.jatuhTempo}`, href: `/spp?anak=${t.muridId}`, ikon: "uang", waktu: null, baru: true });
+    }
+  }
+  for (const p of (await listPengumuman(db, u)).filter((x) => !x.dibaca)) {
+    out.push({ judul: p.judul, isi: p.isi, href: "/pengumuman", ikon: "toa", waktu: p.createdAt, baru: true });
+  }
+  return out.sort((a, b) => (b.waktu?.getTime() ?? 0) - (a.waktu?.getTime() ?? 0));
 }

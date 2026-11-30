@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Kirim } from "@/components/kirim";
 import { notFound } from "next/navigation";
-import { absensiAction, catatanAction, modulAction, naikLevelAction, nilaiAction } from "@/app/actions";
+import { absensiAction, buatMuridAction, catatanAction, imporAction, modulAction, naikLevelAction, nilaiAction } from "@/app/actions";
+import { PilihFile } from "@/components/pilih-file";
 import { getDb } from "@/db";
 import { AccessError, daftarLevel, hariIni, listKelas, muridDiKelas, perkembangan } from "@/lib/data";
 import { requireUser } from "@/lib/session";
@@ -25,6 +26,24 @@ export default async function KelasPage({ params, searchParams }: { params: Prom
     <>
       <Title back={u.role === "admin" ? "/admin" : "/tutor"} ikon="pensil">{kelas.nama}</Title>
       <Flash err={sp.err} msg={sp.msg} />
+      {murid.length === 0 && <p className="card p-4 font-semibold text-muted">Belum ada murid di kelas ini. Tambahkan lewat tombol di bawah.</p>}
+      <details className="card p-5">
+        <summary className="cursor-pointer text-lg font-black">Tambah murid ke kelas ini</summary>
+        <form action={buatMuridAction} className="mt-4 space-y-2">
+          <input type="hidden" name="kelasId" value={kelasId} /><input type="hidden" name="kembali" value={`/tutor/kelas/${kelasId}`} />
+          <label className="label" htmlFor="namaBaru">Nama anak</label>
+          <div className="flex gap-2">
+            <input id="namaBaru" name="nama" required className="input" placeholder="Nama panggilan" />
+            <Kirim className="btn !px-5">Tambah</Kirim>
+          </div>
+        </form>
+        <form action={imporAction} className="mt-4 space-y-2 border-t-2 border-dashed border-line pt-4">
+          <input type="hidden" name="kembali" value={`/tutor/kelas/${kelasId}`} />
+          <p className="text-sm font-semibold text-muted">Banyak murid sekaligus: isi kolom <b>Nama Anak</b> di template Excel (minta template ke admin, atau cukup satu kolom berjudul Nama Anak).</p>
+          <PilihFile name="excel" accept=".xlsx" label="Pilih file Excel (.xlsx)" ikon="catatan" />
+          <Kirim className="btn btn-soft w-full">Impor ke kelas ini</Kirim>
+        </form>
+      </details>
       <form action={absensiAction} className="card space-y-3 p-5">
         <input type="hidden" name="kelasId" value={kelasId} />
         <h2 className="font-extrabold">Absensi</h2>

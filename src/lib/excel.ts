@@ -3,7 +3,7 @@ import { readSheet } from "read-excel-file/node";
 import writeXlsxFile from "write-excel-file/node";
 import type { BarisImpor } from "./data";
 
-export const KOLOM = ["Nama Anak", "Nama Orang Tua", "No HP Orang Tua", "Kelas", "Level", "Tutor", "Tanggal Lahir"] as const;
+export const KOLOM = ["Nama Anak", "Kelas", "Level", "Tutor", "No HP Orang Tua", "Tanggal Lahir"] as const;
 
 const kunci = (s: unknown) => String(s ?? "").toLowerCase().replace(/[^a-z]/g, "");
 const PETA: Record<string, keyof BarisImpor> = {
@@ -25,12 +25,9 @@ function teks(v: unknown, kolom: keyof BarisImpor): string | null {
 /** Baca file .xlsx: baris pertama = judul kolom (urutan bebas). */
 export async function bacaExcel(buf: Buffer): Promise<{ rows: BarisImpor[]; kolomHilang: string[] }> {
   const data = await readSheet(buf);
-  if (!data.length) return { rows: [], kolomHilang: ["Nama Anak", "Nama Orang Tua"] };
+  if (!data.length) return { rows: [], kolomHilang: ["Nama Anak"] };
   const header = data[0].map((h) => PETA[kunci(h)]);
-  const kolomHilang = [
-    !header.includes("namaAnak") && "Nama Anak",
-    !header.includes("namaOrtu") && "Nama Orang Tua",
-  ].filter(Boolean) as string[];
+  const kolomHilang = [!header.includes("namaAnak") && "Nama Anak"].filter(Boolean) as string[];
   const rows = data.slice(1)
     .filter((r) => r.some((c) => c !== null && String(c).trim() !== ""))
     .map((r) => {
@@ -43,12 +40,11 @@ export async function bacaExcel(buf: Buffer): Promise<{ rows: BarisImpor[]; kolo
 
 /** Penjelasan tiap kolom, dipakai di lembar Petunjuk dan di halaman Murid. */
 export const PANDUAN_KOLOM: [string, string, string][] = [
-  ["Nama Anak", "Wajib", "Nama panggilan di bimbel. Dipakai orang tua untuk masuk, jadi harus berbeda tiap anak (tambah inisial bila sama, mis. Aisyah R.)."],
-  ["Nama Orang Tua", "Wajib", "Nama ayah/bunda. Kakak-adik cukup ditulis dengan nama orang tua dan No HP yang sama agar masuk satu akun."],
-  ["No HP Orang Tua", "Disarankan", "Untuk menyatukan kakak-adik dalam satu akun. Boleh kosong."],
-  ["Kelas", "Opsional", "Nama kelas. Bila belum ada, kelas dibuat otomatis (isi juga kolom Tutor)."],
-  ["Level", "Opsional", "Nama level, mis. Level 1. Bila belum ada, dibuat otomatis."],
+  ["Nama Anak", "Wajib", "Nama panggilan di bimbel. Orang tua memilih nama ini saat masuk, jadi harus berbeda tiap anak (tambah inisial bila sama, mis. Aisyah R.)."],
+  ["Kelas", "Disarankan", "Nama kelas. Bila belum ada, kelas dibuat otomatis (isi juga kolom Tutor). Guru yang mengimpor cukup mengisi kelasnya sendiri."],
+  ["Level", "Opsional", "Nama level, mis. Level 1. Bila kosong, mengikuti level kelas."],
   ["Tutor", "Bila kelas baru", "Nama guru kelas. Bila belum ada, akun guru dibuat otomatis dengan PIN 123456."],
+  ["No HP Orang Tua", "Opsional", "Untuk catatan admin. Boleh kosong."],
   ["Tanggal Lahir", "Opsional", "Format tanggal Excel biasa."],
 ];
 

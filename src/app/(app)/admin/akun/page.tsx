@@ -10,7 +10,7 @@ import { Ikon3D, type NamaIkon3D } from "@/components/ikon3d";
 type SP = Promise<{ err?: string; msg?: string; q?: string; peran?: string }>;
 
 const PERAN: Record<"ortu" | "tutor" | "admin", { nama: string; ikon: NamaIkon3D; bisa: string; masuk: string }> = {
-  ortu: { nama: "Orang tua", ikon: "orang", bisa: "Melihat perkembangan, jadwal, pengumuman; ajukan izin; bayar SPP anaknya.", masuk: "Masuk dengan nama anak." },
+  ortu: { nama: "Akun anak", ikon: "anak", bisa: "Dipakai orang tua: melihat perkembangan, jadwal, pengumuman; ajukan izin; bayar SPP.", masuk: "Orang tua masuk dengan memilih kelas dan nama anak." },
   tutor: { nama: "Guru", ikon: "pensil", bisa: "Isi absen, nilai, modul, dan catatan di kelasnya sendiri; setujui izin; buat pengumuman kelas.", masuk: "Masuk dengan namanya." },
   admin: { nama: "Admin", ikon: "kunci", bisa: "Semua menu: murid, kelas, SPP, akun, pengaturan. Untuk pemilik atau staf kantor.", masuk: "Masuk dengan namanya." },
 };
@@ -36,7 +36,7 @@ export default async function Akun({ searchParams }: { searchParams: SP }) {
         <form action={buatAkunAction} className="mt-4 space-y-4">
           <fieldset className="space-y-2">
             <legend className="label">Peran</legend>
-            {(["tutor", "admin", "ortu"] as const).map((r, i) => (
+            {(["tutor", "admin"] as const).map((r, i) => (
               <label key={r} className="flex cursor-pointer items-start gap-3 rounded-2xl border-2 border-line p-3 has-[:checked]:border-primary has-[:checked]:bg-primary-soft">
                 <input type="radio" name="role" value={r} defaultChecked={i === 0} className="mt-1.5 h-5 w-5 accent-[var(--primary)]" />
                 <Ikon3D n={PERAN[r].ikon} size={36} />
@@ -46,7 +46,7 @@ export default async function Akun({ searchParams }: { searchParams: SP }) {
                 </span>
               </label>
             ))}
-            <p className="text-sm font-semibold text-muted">Akun orang tua biasanya dibuat otomatis lewat impor Excel di menu Murid.</p>
+            <p className="text-sm font-semibold text-muted">Akun untuk orang tua tidak perlu dibuat di sini: setiap murid yang ditambahkan di menu Murid otomatis bisa dipakai masuk.</p>
           </fieldset>
           <div><label className="label" htmlFor="nama">Nama</label><input id="nama" name="nama" required className="input" placeholder="Nama yang dipilih saat masuk" /></div>
           <div><label className="label" htmlFor="hp">No HP / WhatsApp (opsional)</label><input id="hp" name="hp" type="tel" inputMode="tel" className="input" placeholder="08xxxxxxxxxx" />
@@ -62,7 +62,7 @@ export default async function Akun({ searchParams }: { searchParams: SP }) {
         <Kirim className="btn btn-soft !px-4">Cari</Kirim>
       </form>
       <div className="flex flex-wrap gap-2" aria-label="Saring peran">
-        {[["", `Semua (${semua.length})`], ["ortu", `Orang tua (${jumlah("ortu")})`], ["tutor", `Guru (${jumlah("tutor")})`], ["admin", `Admin (${jumlah("admin")})`]].map(([r, t]) => (
+        {[["", `Semua (${semua.length})`], ["ortu", `Anak (${jumlah("ortu")})`], ["tutor", `Guru (${jumlah("tutor")})`], ["admin", `Admin (${jumlah("admin")})`]].map(([r, t]) => (
           <Link key={r} href={tautan(r)} aria-current={peran === r ? "true" : undefined}
             className={`btn btn-sm ${peran === r ? "" : "btn-soft"}`}>{t}</Link>
         ))}
@@ -75,11 +75,11 @@ export default async function Akun({ searchParams }: { searchParams: SP }) {
             <div className="flex items-start gap-3">
               <Ikon3D n={PERAN[a.role].ikon} size={36} />
               <div className="flex-1">
-                <div className="font-black">{a.nama}</div>
+                <div className="font-black">{a.role === "ortu" && a.anak ? a.anak : a.nama}</div>
                 <div className="text-sm font-semibold text-muted">
-                  {PERAN[a.role].nama}{a.anak ? ` · anak: ${a.anak}` : ""}{a.hp ? ` · ${a.hp}` : ""}
+                  {PERAN[a.role].nama}{a.hp ? ` · ${a.hp}` : ""}
                 </div>
-                <div className="text-xs font-bold text-muted">{a.role === "ortu" ? `Masuk dengan nama anak${a.anak ? ` (${a.anak.split(", ")[0]})` : ""}` : PERAN[a.role].masuk}</div>
+                <div className="text-xs font-bold text-muted">{PERAN[a.role].masuk}</div>
               </div>
               <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-black ${a.pinBawaan ? "bg-sun-soft text-[#8a5a00]" : "bg-mint-soft text-mint"}`}>
                 {a.pinBawaan ? "Belum ganti PIN" : "PIN pribadi"}

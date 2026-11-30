@@ -258,27 +258,42 @@ describe("integritas", () => {
 });
 
 describe("admin: impor Excel", () => {
-  it("membaca .xlsx (urutan kolom bebas, nol di depan HP), membuat level/guru/kelas/ortu/murid", async () => {
+  it("membaca .xlsx (urutan kolom bebas), satu anak = satu akun masuk, membuat level/guru/kelas", async () => {
     const buf = await writeXlsxFile([
-      ["Kelas", "Nama Anak", "Nama Orang Tua", "No HP Orang Tua", "Level", "Tutor"],
-      ["kelas pelangi (sen & rab)", "Rafi", "Bu Rafi", 81377770001, "", ""],
-      ["Kelas Ceria", "Sari", "Bu Rafi", "081377770001", "Level Baru", "Kak Lina"],
-      ["Kelas Hantu", "Tono", "Pak Tono", "", "", ""],
-      ["", "Aisyah", "Siapa", "", "", ""],
+      ["Kelas", "Nama Anak", "No HP Orang Tua", "Level", "Tutor"],
+      ["kelas pelangi (sen & rab)", "Rafi", 81377770001, "", ""],
+      ["Kelas Ceria", "Sari", "081377770001", "Level Baru", "Kak Lina"],
+      ["Kelas Hantu", "Tono", "", "", ""],
+      ["", "Aisyah", "", "", ""],
     ]).toBuffer();
     const { rows, kolomHilang } = await bacaExcel(buf);
     expect(kolomHilang).toEqual([]);
     expect(rows[0].hpOrtu).toBe("081377770001");
     const admin = sess(s.admin);
-    await expect(d.imporBaris(db, sess(s.tutors[0]), rows)).rejects.toThrow(d.AccessError);
     const r = await d.imporBaris(db, admin, rows);
-    expect(r.dibuat).toEqual({ murid: 2, ortu: 1, tutor: 1, kelas: 1, level: 1 });
+    expect(r.dibuat).toEqual({ murid: 2, tutor: 1, kelas: 1, level: 1 });
     expect(r.galat).toHaveLength(2); // kelas baru tanpa tutor, nama anak dobel
     expect((await d.listMurid(db, sess(s.tutors[0]))).some((m) => m.nama === "Rafi")).toBe(true);
     const lina = await loginStaf(db, "Kak Lina", "123456");
     expect((await d.listMurid(db, lina)).map((m) => m.nama)).toEqual(["Sari"]);
-    const ortu = await loginOrtu(db, "sari", "123456");
-    expect((await d.listMurid(db, ortu)).map((m) => m.nama).sort()).toEqual(["Rafi", "Sari"]);
+    // Setiap anak punya akun sendiri: masuk dengan nama Sari hanya melihat Sari.
+    const ortuSari = await loginOrtu(db, "sari", "123456");
+    expect((await d.listMurid(db, ortuSari)).map((m) => m.nama)).toEqual(["Sari"]);
+    const daftar = await d.daftarMasukAnak(db);
+    expect(daftar.find((x) => x.kelas === "Kelas Ceria")?.anak).toEqual(["Sari"]);
+  });
+
+  it("guru menambah/impor murid hanya ke kelasnya sendiri", async () => {
+    const guru = sess(s.tutors[1]);
+    const kelasGuru = s.kelas[1].id;
+    await d.tambahAnak(db, guru, { nama: "Bayu", kelasId: kelasGuru });
+    expect((await d.listMurid(db, guru)).some((m) => m.nama === "Bayu")).toBe(true);
+    await expect(d.tambahAnak(db, guru, { nama: "Doni", kelasId: s.kelas[0].id })).rejects.toThrow(d.AccessError);
+    const r = await d.imporBaris(db, guru, [{ namaAnak: "Cici" }, { namaAnak: "Dedi", kelas: "Kelas Pelangi (Sen & Rab)" }]);
+    expect(r.dibuat.murid).toBe(1); // Cici masuk kelas satu-satunya guru ini
+    expect(r.galat).toHaveLength(1); // kelas milik guru lain ditolak
+    expect((await loginOrtu(db, "Cici", "123456")).role).toBe("ortu");
+    await expect(d.imporBaris(db, sess(s.ortus[0]), [{ namaAnak: "X" }])).rejects.toThrow(d.AccessError);
   });
 
   it("profil bimbel & QRIS hanya oleh admin", async () => {

@@ -3,7 +3,7 @@ import { PilihFile } from "@/components/pilih-file";
 import { Kirim } from "@/components/kirim";
 import { arsipMuridAction, buatMuridAction, imporAction } from "@/app/actions";
 import { getDb } from "@/db";
-import { daftarOrtu, listKelas, listMurid } from "@/lib/data";
+import { listKelas, listMurid } from "@/lib/data";
 import { requireUser } from "@/lib/session";
 import { PANDUAN_KOLOM } from "@/lib/excel";
 import { Flash, Title, type SP } from "@/components/ui";
@@ -13,7 +13,7 @@ export default async function MuridPage({ searchParams }: { searchParams: SP }) 
   const u = await requireUser("admin");
   const sp = await searchParams;
   const db = getDb();
-  const [murid, ortu, kelas] = await Promise.all([listMurid(db, u), daftarOrtu(db, u), listKelas(db, u)]);
+  const [murid, kelas] = await Promise.all([listMurid(db, u), listKelas(db, u)]);
   return (
     <>
       <Title back="/admin" ikon="anak">Data murid</Title>
@@ -24,7 +24,7 @@ export default async function MuridPage({ searchParams }: { searchParams: SP }) 
         <ol className="space-y-1 text-sm font-semibold">
           <li><b>1.</b> Unduh template, isi lembar <b>Murid</b> (satu baris satu anak).</li>
           <li><b>2.</b> Simpan sebagai .xlsx, lalu pilih file di bawah dan ketuk Impor.</li>
-          <li><b>3.</b> Kelas, level, guru, dan akun orang tua yang belum ada dibuat otomatis dengan PIN awal 123456.</li>
+          <li><b>3.</b> Setiap anak otomatis bisa dipakai masuk oleh orang tuanya (PIN awal 123456). Kelas, level, dan guru yang belum ada dibuat otomatis.</li>
         </ol>
         <details className="rounded-2xl bg-bg p-3">
           <summary className="cursor-pointer text-sm font-black text-primary">Penjelasan tiap kolom</summary>
@@ -44,14 +44,11 @@ export default async function MuridPage({ searchParams }: { searchParams: SP }) 
         <form action={buatMuridAction} className="mt-4 space-y-3">
           <div><label className="label" htmlFor="nama">Nama anak (dipakai orang tua untuk masuk)</label><input id="nama" name="nama" required className="input" /></div>
           <div><label className="label" htmlFor="tglLahir">Tanggal lahir</label><input id="tglLahir" name="tglLahir" type="date" className="input" /></div>
-          <div><label className="label" htmlFor="ortuId">Orang tua</label>
-            {ortu.length ? (
-              <select id="ortuId" name="ortuId" required className="input">{ortu.map((o) => <option key={o.id} value={o.id}>{o.nama}{o.hp ? ` (${o.hp})` : ""}</option>)}</select>
-            ) : <p className="text-sm font-semibold text-muted">Belum ada akun orang tua. Buat di menu Akun, atau pakai impor Excel.</p>}
-          </div>
+          <div><label className="label" htmlFor="hp">No HP orang tua (opsional)</label><input id="hp" name="hp" type="tel" inputMode="tel" className="input" placeholder="08xxxxxxxxxx" /></div>
           <div><label className="label" htmlFor="kelasId">Kelas</label>
             <select id="kelasId" name="kelasId" className="input"><option value="0">Belum ada kelas</option>{kelas.map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}</select></div>
-          <Kirim className="btn w-full" disabled={!ortu.length}>Tambah</Kirim>
+          <Kirim className="btn w-full">Tambah murid</Kirim>
+          <p className="text-sm font-semibold text-muted">Orang tua langsung bisa masuk: pilih kelas, pilih nama anak, PIN 123456.</p>
         </form>
       </details>
 
