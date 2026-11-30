@@ -27,7 +27,7 @@ export default async function Izin({ searchParams }: { searchParams: SP }) {
         <form action={ajukanIzinAction} className="card space-y-3 p-5">
           <input type="hidden" name="muridId" value={aktif.id} />
           <p className="font-bold">Pengajuan untuk {aktif.nama}</p>
-          <div><label className="label" htmlFor="kelasId">Kelas</label>
+          <div><label className="label" htmlFor="kelasId">Sesi</label>
             <select id="kelasId" name="kelasId" required className="input">{kelas.map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}</select></div>
           <div><label className="label" htmlFor="tanggal">Tanggal</label><InputTanggal id="tanggal" name="tanggal" defaultValue={hariIni()} required /></div>
           <div><label className="label" htmlFor="jenis">Jenis</label>

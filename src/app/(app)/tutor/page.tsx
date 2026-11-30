@@ -12,7 +12,7 @@ export default async function Tutor({ searchParams }: { searchParams: SP }) {
   const jumlah = await Promise.all(kelas.map(async (k) => (await muridDiKelas(db, u, k.id)).length));
   return (
     <>
-      <Title ikon="sekolah">Kelas saya</Title>
+      <Title ikon="sekolah">Sesi saya</Title>
       <Flash err={sp.err} msg={sp.msg} />
       {kelas.length === 0 && <p className="card p-4 text-muted">Belum ada kelas.</p>}
       <ul className="space-y-3">

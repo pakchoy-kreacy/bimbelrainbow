@@ -3,14 +3,14 @@ import { readSheet } from "read-excel-file/node";
 import writeXlsxFile from "write-excel-file/node";
 import type { BarisImpor } from "./data";
 
-export const KOLOM = ["Nama Anak", "Kelas", "Level Baca", "Level Tulis", "Level Hitung", "Tutor", "No HP Orang Tua", "Tanggal Lahir"] as const;
+export const KOLOM = ["Nama Anak", "Sesi", "Level Baca", "Level Tulis", "Level Hitung", "Tutor", "No HP Orang Tua", "Tanggal Lahir"] as const;
 
 const kunci = (s: unknown) => String(s ?? "").toLowerCase().replace(/[^a-z]/g, "");
 const PETA: Record<string, keyof BarisImpor> = {
   namaanak: "namaAnak", anak: "namaAnak", namamurid: "namaAnak", murid: "namaAnak",
   namaorangtua: "namaOrtu", namaortu: "namaOrtu", orangtua: "namaOrtu", ortu: "namaOrtu",
   nohporangtua: "hpOrtu", nohportu: "hpOrtu", hporangtua: "hpOrtu", nohp: "hpOrtu", hp: "hpOrtu", nowa: "hpOrtu",
-  kelas: "kelas", level: "level", tutor: "tutor", levelbaca: "levelBaca", leveltulis: "levelTulis", levelhitung: "levelHitung",
+  kelas: "kelas", sesi: "kelas", level: "level", tutor: "tutor", levelbaca: "levelBaca", leveltulis: "levelTulis", levelhitung: "levelHitung",
   baca: "levelBaca", tulis: "levelTulis", hitung: "levelHitung", guru: "tutor", tanggallahir: "tglLahir", tgllahir: "tglLahir",
 };
 
@@ -42,9 +42,9 @@ export async function bacaExcel(buf: Buffer): Promise<{ rows: BarisImpor[]; kolo
 /** Penjelasan tiap kolom, dipakai di lembar Petunjuk dan di halaman Murid. */
 export const PANDUAN_KOLOM: [string, string, string][] = [
   ["Nama Anak", "Wajib", "Nama panggilan di bimbel. Orang tua memilih nama ini saat masuk, jadi harus berbeda tiap anak (tambah inisial bila sama, mis. Aisyah R.)."],
-  ["Kelas", "Disarankan", "Nama kelas. Bila belum ada, kelas dibuat otomatis (isi juga kolom Tutor). Guru yang mengimpor cukup mengisi kelasnya sendiri."],
-  ["Level Baca / Tulis / Hitung", "Opsional", "Level anak per mata pelajaran, mis. Lv 1, Lv 2, atau Pra tulis. Level harus sudah ada (tombol Pasang kurikulum Bimba di menu Kelas & level)."],
-  ["Tutor", "Bila kelas baru", "Nama guru kelas. Bila belum ada, akun guru dibuat otomatis dengan PIN 123456."],
+  ["Sesi", "Disarankan", "Nama sesi, mis. Sesi 1 sampai Sesi 5. Bila belum ada, sesi dibuat otomatis (isi juga kolom Tutor). Guru yang mengimpor cukup mengisi sesinya sendiri."],
+  ["Level Baca / Tulis / Hitung", "Opsional", "Level anak per mata pelajaran, mis. Lv 1, Lv 2, atau Pra tulis. Level harus sudah ada (tombol Pasang kurikulum Bimba di menu Sesi & level)."],
+  ["Tutor", "Bila sesi baru", "Nama guru kelas. Bila belum ada, akun guru dibuat otomatis dengan PIN 123456."],
   ["No HP Orang Tua", "Opsional", "Untuk catatan admin. Boleh kosong."],
   ["Tanggal Lahir", "Opsional", "Format tanggal Excel biasa."],
 ];
@@ -71,7 +71,7 @@ export async function templateExcel(): Promise<Buffer> {
 
 /** Unduhan rekap bulanan sebagai .xlsx. */
 export async function rekapExcel(bulan: string, baris: import("./data").BarisRekap[], admin: boolean): Promise<Buffer> {
-  const judul = ["Nama anak", "Kelas", "Baca", "Tulis", "Hitung", "Rata nilai", "Jumlah tes", "Hadir", "Izin", "Sakit", "Alfa", "% hadir", ...(admin ? ["SPP"] : [])];
+  const judul = ["Nama anak", "Sesi", "Baca", "Tulis", "Hitung", "Rata nilai", "Jumlah tes", "Hadir", "Izin", "Sakit", "Alfa", "% hadir", ...(admin ? ["SPP"] : [])];
   const sel = (r: import("./data").BarisRekap, mp: string) => { const x = r.mapel.find((m) => m.mapel === mp); return x ? `${x.level} (${x.selesai}/${x.total})` : ""; };
   const SPP = { belum: "Belum bayar", menunggu: "Menunggu cek", lunas: "Lunas" } as const;
   return writeXlsxFile([

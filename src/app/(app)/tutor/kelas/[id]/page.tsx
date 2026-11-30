@@ -26,7 +26,7 @@ export default async function KelasPage({ params, searchParams }: { params: Prom
     <>
       <Title back={u.role === "admin" ? "/admin" : "/tutor"} ikon="pensil">{kelas.nama}</Title>
       <Flash err={sp.err} msg={sp.msg} />
-      {murid.length === 0 && <p className="card p-4 font-semibold text-muted">Belum ada murid di kelas ini. Tambahkan lewat tombol di bawah.</p>}
+      {murid.length === 0 && <p className="card p-4 font-semibold text-muted">Belum ada murid di sesi ini. Tambahkan lewat tombol di bawah.</p>}
       <form action={absensiAction} className="card space-y-3 p-5">
         <input type="hidden" name="kelasId" value={kelasId} />
         <h2 className="text-lg font-black">1. Absensi hari ini</h2>
@@ -127,7 +127,7 @@ export default async function KelasPage({ params, searchParams }: { params: Prom
       ))}
       <h2 className="pt-2 font-black">Murid baru?</h2>
       <details className="card p-5">
-        <summary className="cursor-pointer text-lg font-black">Tambah murid ke kelas ini</summary>
+        <summary className="cursor-pointer text-lg font-black">Tambah murid ke sesi ini</summary>
         <form action={buatMuridAction} className="mt-4 space-y-2">
           <input type="hidden" name="kelasId" value={kelasId} /><input type="hidden" name="kembali" value={`/tutor/kelas/${kelasId}`} />
           <label className="label" htmlFor="namaBaru">Nama anak</label>
@@ -140,7 +140,7 @@ export default async function KelasPage({ params, searchParams }: { params: Prom
           <input type="hidden" name="kembali" value={`/tutor/kelas/${kelasId}`} />
           <p className="text-sm font-semibold text-muted">Banyak murid sekaligus: isi kolom <b>Nama Anak</b> di template Excel (minta template ke admin, atau cukup satu kolom berjudul Nama Anak).</p>
           <PilihFile name="excel" accept=".xlsx" label="Pilih file Excel (.xlsx)" ikon="catatan" />
-          <Kirim className="btn btn-soft w-full">Impor ke kelas ini</Kirim>
+          <Kirim className="btn btn-soft w-full">Impor ke sesi ini</Kirim>
         </form>
       </details>
     </>

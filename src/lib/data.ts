@@ -69,7 +69,7 @@ async function kelasKelolaan(db: DB, u: SessionUser, kelasId: number) {
   const cond = [eq(kelas.id, kelasId), eq(kelas.cabangId, u.cabangId)];
   if (u.role === "tutor") cond.push(eq(kelas.tutorId, u.id));
   const [k] = await db.select().from(kelas).where(and(...cond)).limit(1);
-  if (!k) throw new AccessError("Kelas tidak ditemukan.");
+  if (!k) throw new AccessError("Sesi tidak ditemukan.");
   return k;
 }
 
@@ -196,7 +196,7 @@ export async function simpanAbsensi(
   const k = await kelasKelolaan(db, u, kelasId);
   const anggota = new Set((await muridDiKelas(db, u, kelasId)).map((x) => x.id));
   for (const e of entri) {
-    if (!anggota.has(e.muridId)) throw new AccessError("Murid bukan anggota kelas ini.");
+    if (!anggota.has(e.muridId)) throw new AccessError("Murid bukan anggota sesi ini.");
     await db.insert(absensi).values({
       cabangId: u.cabangId, muridId: e.muridId, kelasId, tanggal, status: e.status, dicatatOleh: u.id,
     }).onConflictDoUpdate({
@@ -255,7 +255,7 @@ export async function ajukanIzin(
   const m = await getMurid(db, u, p.muridId);
   const [anggota] = await db.select().from(kelasMurid)
     .where(and(eq(kelasMurid.kelasId, p.kelasId), eq(kelasMurid.muridId, m.id)));
-  if (!anggota) throw new RuleError("Anak tidak terdaftar di kelas tersebut.");
+  if (!anggota) throw new RuleError("Anak tidak terdaftar di sesi tersebut.");
   if (!p.alasan.trim()) throw new RuleError("Alasan wajib diisi.");
   if (p.tanggal < geser(hariIni(), -3)) throw new RuleError("Pengajuan maksimal 3 hari setelah kelas.");
   const [dup] = await db.select().from(pengajuanIzin).where(and(
@@ -596,7 +596,7 @@ export async function buatMurid(
   let levelId = p.levelId ?? null;
   if (p.kelasId) {
     const [k] = await db.select().from(kelas).where(and(eq(kelas.id, p.kelasId), eq(kelas.cabangId, u.cabangId)));
-    if (!k) throw new AccessError("Kelas tidak ditemukan.");
+    if (!k) throw new AccessError("Sesi tidak ditemukan.");
     levelId ??= k.levelId;
   }
   const [row] = await db.insert(murid).values({
@@ -659,7 +659,7 @@ export async function imporBaris(db: DB, u: SessionUser, rows: BarisImpor[]) {
         if (k) kelasId = k.id;
         else {
           const namaTutor = normalNama(r.tutor ?? "");
-          if (!namaTutor) { galat.push(`Baris ${no}: kelas "${namaKelas}" baru, kolom Tutor wajib diisi.`); continue; }
+          if (!namaTutor) { galat.push(`Baris ${no}: sesi "${namaKelas}" baru, kolom Tutor wajib diisi.`); continue; }
           let [t] = await db.select().from(users).where(and(eq(users.cabangId, u.cabangId), eq(users.role, "tutor"),
             sql`lower(${users.nama}) = ${namaTutor.toLowerCase()}`));
           if (!t) {
@@ -680,7 +680,7 @@ export async function imporBaris(db: DB, u: SessionUser, rows: BarisImpor[]) {
         const cari = normalNama(nama).toLowerCase();
         const lv = semuaLv.find((l) => l.mapel === mp && (l.nama.toLowerCase() === cari || l.nama.toLowerCase() === `${mp} ${cari}`.toLowerCase()
           || l.nama.toLowerCase().endsWith(cari)));
-        if (!lv) throw new RuleError(`level ${mp} "${nama}" tidak ditemukan. Pasang kurikulum dulu di Kelas & level.`);
+        if (!lv) throw new RuleError(`level ${mp} "${nama}" tidak ditemukan. Pasang kurikulum dulu di Sesi & level.`);
         levelIds.push(lv.id);
       }
       // Satu anak = satu akun masuk (orang tua masuk dengan nama anak).
@@ -800,12 +800,12 @@ async function levelCabang(db: DB, u: SessionUser, levelId: number | null) {
 export async function buatKelas(db: DB, u: SessionUser, p: { nama: string; tutorId: number; levelId?: number | null }) {
   butuhPeran(u, "admin");
   const nama = normalNama(p.nama);
-  if (!nama) throw new RuleError("Nama kelas wajib diisi.");
+  if (!nama) throw new RuleError("Nama sesi wajib diisi.");
   await tutorCabang(db, u, p.tutorId);
   await levelCabang(db, u, p.levelId ?? null);
   const [ada] = await db.select({ id: kelas.id }).from(kelas)
     .where(and(eq(kelas.cabangId, u.cabangId), sql`lower(${kelas.nama}) = ${nama.toLowerCase()}`));
-  if (ada) throw new RuleError(`Kelas "${nama}" sudah ada.`);
+  if (ada) throw new RuleError(`Sesi "${nama}" sudah ada.`);
   const [row] = await db.insert(kelas).values({ cabangId: u.cabangId, nama, tutorId: p.tutorId, levelId: p.levelId ?? null })
     .returning({ id: kelas.id });
   await audit(db, u, "buat_kelas", "kelas", row.id);
@@ -923,7 +923,7 @@ export async function tambahAnak(
   let levelId = p.levelId ?? null;
   if (p.kelasId && !levelId) {
     const [k] = await db.select().from(kelas).where(and(eq(kelas.id, p.kelasId), eq(kelas.cabangId, u.cabangId)));
-    if (!k) throw new AccessError("Kelas tidak ditemukan.");
+    if (!k) throw new AccessError("Sesi tidak ditemukan.");
     levelId = k.levelId;
   }
   const [row] = await db.insert(murid).values({
@@ -947,7 +947,7 @@ async function imporBarisGuru(db: DB, u: SessionUser, rows: BarisImpor[]) {
     const k = r.kelas?.trim()
       ? kelasSaya.find((x) => x.nama.toLowerCase() === normalNama(r.kelas!).toLowerCase())
       : kelasSaya.length === 1 ? kelasSaya[0] : undefined;
-    if (!k) { galat.push(`Baris ${no}: isi kolom Kelas dengan nama kelas Anda.`); continue; }
+    if (!k) { galat.push(`Baris ${no}: isi kolom Sesi dengan nama sesi Anda.`); continue; }
     try {
       await tambahAnak(db, u, { nama: namaAnak, kelasId: k.id, tglLahir: r.tglLahir ?? null, hp: r.hpOrtu ?? null });
       dibuat.murid++;
@@ -968,7 +968,7 @@ export async function daftarMasukAnak(db: DB) {
     .where(eq(murid.aktif, true));
   const peta = new Map<string, Set<string>>();
   for (const r of rows) {
-    const k = r.kelas ?? "Belum ada kelas";
+    const k = r.kelas ?? "Belum ada sesi";
     if (!peta.has(k)) peta.set(k, new Set());
     peta.get(k)!.add(r.anak);
   }
@@ -1030,7 +1030,7 @@ export async function rekap(db: DB, u: SessionUser, p: { bulan: string; kelasId?
   if (!/^\d{4}-\d{2}$/.test(p.bulan)) throw new RuleError("Bulan tidak valid.");
   const kelasBoleh = await listKelas(db, u);
   const kelasDipilih = p.kelasId ? kelasBoleh.filter((k) => k.id === p.kelasId) : kelasBoleh;
-  if (p.kelasId && !kelasDipilih.length) throw new AccessError("Kelas tidak ditemukan.");
+  if (p.kelasId && !kelasDipilih.length) throw new AccessError("Sesi tidak ditemukan.");
   const ids = kelasDipilih.map((k) => k.id);
   if (!ids.length) return { baris: [] as BarisRekap[], kelas: kelasBoleh, spp: null };
   const anggota = await db.select({ muridId: murid.id, murid: murid.nama, kelasId: kelasMurid.kelasId })
@@ -1174,4 +1174,18 @@ export async function fileFoto(db: DB, u: SessionUser, id: number) {
   const [f] = await db.select({ key: galeriFoto.fileKey }).from(galeriFoto)
     .where(and(eq(galeriFoto.id, id), eq(galeriFoto.cabangId, u.cabangId)));
   return f?.key ?? null;
+}
+
+/** Buat Sesi 1 sampai Sesi 5 sekaligus (yang sudah ada dilewati). */
+export async function buatSesiStandar(db: DB, u: SessionUser, tutorId: number) {
+  butuhPeran(u, "admin");
+  let n = 0;
+  for (let i = 1; i <= 5; i++) {
+    const [ada] = await db.select({ id: kelas.id }).from(kelas)
+      .where(and(eq(kelas.cabangId, u.cabangId), sql`lower(${kelas.nama}) = ${`sesi ${i}`}`));
+    if (ada) continue;
+    await buatKelas(db, u, { nama: `Sesi ${i}`, tutorId });
+    n++;
+  }
+  return n;
 }

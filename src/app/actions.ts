@@ -318,7 +318,7 @@ export async function buatKelasAction(f: FormData) {
   await jalankan(KL, ["admin"], async (u, db) => {
     const lv = num(f, "levelId");
     await d.buatKelas(db, u, { nama: str(f, "nama"), tutorId: num(f, "tutorId"), levelId: lv > 0 ? lv : null });
-    return "Kelas ditambahkan.";
+    return "Sesi ditambahkan.";
   });
 }
 
@@ -326,7 +326,7 @@ export async function ubahKelasAction(f: FormData) {
   await jalankan(KL, ["admin"], async (u, db) => {
     const lv = num(f, "levelId");
     await d.ubahKelas(db, u, num(f, "id"), { tutorId: num(f, "tutorId"), levelId: lv > 0 ? lv : null });
-    return "Kelas diperbarui.";
+    return "Sesi diperbarui.";
   });
 }
 
@@ -447,5 +447,12 @@ export async function pasangKurikulumAction() {
   await jalankan("/admin/kelas", ["admin"], async (u, db) => {
     const r = await d.pasangKurikulum(db, u);
     return r.nLevel ? `Kurikulum dipasang: ${r.nLevel} level, ${r.nModul} modul (Baca, Tulis, Hitung).` : "Semua level kurikulum Bimba sudah ada.";
+  });
+}
+
+export async function buatSesiStandarAction(f: FormData) {
+  await jalankan("/admin/kelas", ["admin"], async (u, db) => {
+    const n = await d.buatSesiStandar(db, u, num(f, "tutorId"));
+    return n ? `${n} sesi dibuat (Sesi 1 sampai Sesi 5). Ganti guru tiap sesi bila perlu.` : "Sesi 1 sampai Sesi 5 sudah ada.";
   });
 }

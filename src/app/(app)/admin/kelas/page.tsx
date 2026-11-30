@@ -1,7 +1,7 @@
 import { Kirim } from "@/components/kirim";
 import {
   anggotaKelasAction, buatJadwalAction, buatKelasAction, buatLevelAction, buatModulAction,
-  hapusJadwalAction, hapusModulAction, pasangKurikulumAction, syaratLevelAction, ubahKelasAction,
+  buatSesiStandarAction, hapusJadwalAction, hapusModulAction, pasangKurikulumAction, syaratLevelAction, ubahKelasAction,
 } from "@/app/actions";
 import { Ikon3D } from "@/components/ikon3d";
 import { gayaMapel } from "@/components/mapel";
@@ -18,7 +18,7 @@ export default async function KelasAdmin({ searchParams }: { searchParams: SP })
   const levelNama = new Map(s.level.map((l) => [l.id, l.nama]));
   return (
     <>
-      <Title back="/admin" ikon="buku">Kelas & level</Title>
+      <Title back="/admin" ikon="buku">Sesi & level</Title>
       <Flash err={sp.err} msg={sp.msg} />
 
       <section className="space-y-3">
@@ -77,8 +77,18 @@ export default async function KelasAdmin({ searchParams }: { searchParams: SP })
       </section>
 
       <section className="space-y-3 pt-2">
-        <h2 className="text-xl font-black">Kelas, guru & jadwal</h2>
+        <h2 className="text-xl font-black">Sesi, guru & jadwal</h2>
         {s.tutor.length === 0 && <p className="card p-4 font-semibold text-muted">Belum ada guru. Buat akun guru di menu Akun dulu.</p>}
+        {s.tutor.length > 0 && !["sesi 1", "sesi 2", "sesi 3", "sesi 4", "sesi 5"].every((n) => s.kelas.some((k) => k.nama.toLowerCase() === n)) && (
+          <form action={buatSesiStandarAction} className="card space-y-2 p-4">
+            <p className="font-black">Buat Sesi 1 sampai Sesi 5 sekaligus</p>
+            <div className="flex gap-2">
+              <select name="tutorId" aria-label="Guru" className="input">{s.tutor.map((t) => <option key={t.id} value={t.id}>{t.nama}</option>)}</select>
+              <Kirim className="btn btn-sun !min-h-[54px] whitespace-nowrap">Buat</Kirim>
+            </div>
+            <p className="text-sm font-semibold text-muted">Guru bisa diganti per sesi setelah dibuat.</p>
+          </form>
+        )}
         {s.kelas.map((k) => {
           const bisaMasuk = murid.filter((m) => !k.murid.some((a) => a.muridId === m.id));
           return (
@@ -111,7 +121,7 @@ export default async function KelasAdmin({ searchParams }: { searchParams: SP })
                 </div>
 
                 <div className="space-y-2">
-                  <h3 className="font-extrabold">Murid di kelas</h3>
+                  <h3 className="font-extrabold">Murid di sesi</h3>
                   {k.murid.map((m) => (
                     <div key={m.muridId} className="flex items-center justify-between rounded-2xl bg-bg px-3 py-2">
                       <span className="font-bold">{m.nama}</span>
@@ -135,13 +145,13 @@ export default async function KelasAdmin({ searchParams }: { searchParams: SP })
         })}
         {s.tutor.length > 0 && (
           <form action={buatKelasAction} className="card space-y-2 p-4">
-            <label className="label" htmlFor="kNama">Kelas baru</label>
-            <input id="kNama" name="nama" required className="input" placeholder="Nama kelas" />
+            <label className="label" htmlFor="kNama">Sesi baru</label>
+            <input id="kNama" name="nama" required className="input" placeholder="Nama sesi" />
             <div className="grid grid-cols-2 gap-2">
               <select name="tutorId" aria-label="Guru" className="input">{s.tutor.map((t) => <option key={t.id} value={t.id}>{t.nama}</option>)}</select>
               <select name="levelId" aria-label="Level" className="input"><option value={0}>Tanpa level</option>{s.level.map((l) => <option key={l.id} value={l.id}>{l.nama}</option>)}</select>
             </div>
-            <Kirim className="btn w-full">Tambah kelas</Kirim>
+            <Kirim className="btn w-full">Tambah sesi</Kirim>
           </form>
         )}
       </section>

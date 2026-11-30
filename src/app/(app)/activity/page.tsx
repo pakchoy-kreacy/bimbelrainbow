@@ -41,7 +41,7 @@ export default async function Activity({ searchParams }: { searchParams: SP }) {
             <div><label className="label" htmlFor="tanggal">Tanggal</label><InputTanggal id="tanggal" name="tanggal" defaultValue={hari} required /></div>
             <div><label className="label" htmlFor="kelasId">Untuk</label>
               <select id="kelasId" name="kelasId" className="input">
-                {u.role === "admin" && <option value="0">Semua kelas</option>}
+                {u.role === "admin" && <option value="0">Semua sesi</option>}
                 {kelas.map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}
               </select></div>
             <div><label className="label" htmlFor="deskripsi">Keterangan (opsional)</label><textarea id="deskripsi" name="deskripsi" rows={3} className="input" placeholder="Perlengkapan yang dibawa, tempat, dll." /></div>
@@ -69,7 +69,7 @@ export default async function Activity({ searchParams }: { searchParams: SP }) {
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="font-black leading-tight">{k.judul}</div>
-                  <div className="text-sm font-bold text-muted">{tgl(k.tanggal)}{k.jam ? `, ${k.jam}` : ""} · {k.kelas ?? "Semua kelas"}</div>
+                  <div className="text-sm font-bold text-muted">{tgl(k.tanggal)}{k.jam ? `, ${k.jam}` : ""} · {k.kelas ?? "Semua sesi"}</div>
                 </div>
                 <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-black ${k.jenis === "acara" ? "bg-pink-soft text-pink" : "bg-sun-soft text-[#8a5a00]"}`}>{k.jenis === "acara" ? "Acara" : "Harian"}</span>
               </div>

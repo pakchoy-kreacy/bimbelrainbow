@@ -18,7 +18,7 @@ export default async function Admin({ searchParams }: { searchParams: SP }) {
   const langkah = [
     { t: "Buat akun guru", ok: p.guru > 0, href: "/admin/akun" },
     { t: "Tambah level & modul", ok: p.level > 0 && p.modul > 0, href: "/admin/kelas" },
-    { t: "Buat kelas & jadwal", ok: p.kelas > 0 && p.jadwal > 0, href: "/admin/kelas" },
+    { t: "Buat sesi & jadwal", ok: p.kelas > 0 && p.jadwal > 0, href: "/admin/kelas" },
     { t: "Impor murid dari Excel", ok: d.jumlahMurid > 0, href: "/admin/murid" },
     { t: "Buat tagihan SPP", ok: p.tagihan > 0, href: "/admin/tagihan" },
   ];
@@ -79,7 +79,7 @@ export default async function Admin({ searchParams }: { searchParams: SP }) {
           <h2 className="font-black">Kelas ({kelas.length}) · {d.jumlahMurid} murid aktif</h2>
           <Link href="/admin/kelas" className="text-sm font-extrabold text-primary">Kelola</Link>
         </div>
-        {kelas.length === 0 && <p className="card p-4 font-semibold text-muted">Belum ada kelas. Buat di menu Kelas, atau impor Excel di menu Murid.</p>}
+        {kelas.length === 0 && <p className="card p-4 font-semibold text-muted">Belum ada kelas. Buat di menu Sesi, atau impor Excel di menu Murid.</p>}
         <ul className="space-y-2">
           {kelas.map((k) => (
             <li key={k.id}><Link href={`/tutor/kelas/${k.id}`} className="card flex items-center justify-between p-4 font-extrabold">{k.nama}<span className="text-sm text-primary">Isi absen & nilai</span></Link></li>

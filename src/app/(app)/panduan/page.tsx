@@ -8,13 +8,13 @@ const ADMIN: Bagian[] = [
   { judul: "Persiapan pertama (sekali saja)", langkah: [
     <>Buka <Link className="font-black text-primary underline" href="/admin/pengaturan">Pengaturan</Link>: pasang QRIS dan isi WhatsApp admin.</>,
     <>Buka <Link className="font-black text-primary underline" href="/admin/akun">Akun & PIN</Link>: tambah akun setiap guru.</>,
-    <>Buka <Link className="font-black text-primary underline" href="/admin/kelas">Kelas</Link>: ketuk <b>Pasang</b> kurikulum Bimba (Baca, Tulis, Hitung), lalu buat kelas, pilih guru, tambah jadwal.</>,
-    <>Buka <Link className="font-black text-primary underline" href="/admin/murid">Murid</Link>: unduh template Excel, isi nama anak, kelas, dan level Baca/Tulis/Hitung, lalu impor. Setiap anak otomatis bisa dipakai orang tuanya untuk masuk.</>,
+    <>Buka <Link className="font-black text-primary underline" href="/admin/kelas">Sesi</Link>: ketuk <b>Pasang</b> kurikulum Bimba (Baca, Tulis, Hitung), lalu buat sesi, pilih guru, tambah jadwal.</>,
+    <>Buka <Link className="font-black text-primary underline" href="/admin/murid">Murid</Link>: unduh template Excel, isi nama anak, sesi, dan level Baca/Tulis/Hitung, lalu impor. Setiap anak otomatis bisa dipakai orang tuanya untuk masuk.</>,
     <>Buka <Link className="font-black text-primary underline" href="/admin/tagihan">SPP</Link>: buat tagihan bulan ini untuk semua murid.</>,
   ]},
   { judul: "Membagikan ke orang tua", langkah: [
     "Kirim alamat aplikasi lewat grup WhatsApp kelas.",
-    "Cara masuk orang tua: tab Orang tua, pilih kelas, pilih nama anak, PIN 123456.",
+    "Cara masuk orang tua: tab Orang tua, pilih sesi, pilih nama anak, PIN 123456.",
     "Saat pertama masuk, orang tua wajib membuat PIN sendiri.",
     "Orang tua lupa PIN: Akun & PIN, cari nama anak, ketuk Lupa PIN, lalu Reset ke 123456.",
   ]},
@@ -27,14 +27,14 @@ const ADMIN: Bagian[] = [
 
 const TUTOR: Bagian[] = [
   { judul: "Setelah mengajar", langkah: [
-    "Buka Kelas, pilih kelas hari ini.",
+    "Buka Sesi, pilih sesi hari ini.",
     "Absensi: semua terisi Hadir. Ubah yang izin/sakit/alfa, lalu Simpan absensi.",
     "Isi nilai tes, tandai modul yang selesai, dan tulis catatan singkat untuk orang tua.",
     "Bila murid memenuhi syarat, tombol Naikkan level akan aktif.",
   ]},
   { judul: "Izin dan pengumuman", langkah: [
     "Menu Izin: setujui atau tolak pengajuan orang tua. Yang disetujui otomatis tercatat di absensi.",
-    "Menu Info: kirim pengumuman ke orang tua kelas Anda.",
+    "Menu Info: kirim pengumuman ke orang tua sesi Anda.",
   ]},
 ];
 
@@ -46,7 +46,7 @@ const ORTU: Bagian[] = [
   { judul: "Izin, SPP, dan chat", langkah: [
     "Izin / Sakit: isi tanggal dan alasan, guru akan menyetujui.",
     "Bayar SPP: scan QRIS, bayar, lalu unggah foto bukti. Status berubah Lunas setelah dicek admin.",
-    "Chat Tutor: membuka WhatsApp guru kelas anak.",
+    "Chat Tutor: membuka WhatsApp guru sesi anak.",
   ]},
 ];
 

@@ -25,7 +25,7 @@ export default async function Rekap({ searchParams }: { searchParams: SP }) {
       <Flash err={sp.err} />
       <form className="card grid grid-cols-2 gap-2 p-4">
         <div><label className="label text-sm" htmlFor="bulan">Bulan</label><input id="bulan" name="bulan" type="month" defaultValue={bulan} className="input" /></div>
-        <div><label className="label text-sm" htmlFor="kelas">Kelas</label>
+        <div><label className="label text-sm" htmlFor="kelas">Sesi</label>
           <select id="kelas" name="kelas" defaultValue={kelasId ?? 0} className="input">
             <option value={0}>Semua kelas{u.role === "tutor" ? " saya" : ""}</option>
             {kelas.map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}
@@ -55,7 +55,7 @@ export default async function Rekap({ searchParams }: { searchParams: SP }) {
 
       <a href={unduh} className="btn w-full"><Ikon n="unduh" /> Unduh rekap Excel</a>
 
-      {baris.length === 0 && <p className="card p-4 font-semibold text-muted">Belum ada murid di kelas yang dipilih.</p>}
+      {baris.length === 0 && <p className="card p-4 font-semibold text-muted">Belum ada murid di sesi yang dipilih.</p>}
       <ul className="space-y-2">
         {baris.map((b) => (
           <li key={`${b.muridId}-${b.kelas}`} className="card space-y-2 p-4">

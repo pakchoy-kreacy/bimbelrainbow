@@ -37,7 +37,7 @@ export default async function Pengumuman({ searchParams }: { searchParams: SP })
               {!p.dibaca && <span className="rounded-full bg-pink px-2 py-0.5 text-xs font-bold text-white">Baru</span>}
             </div>
             <p className="whitespace-pre-line">{p.isi}</p>
-            <p className="text-sm text-muted">{p.pembuat} · {tglIndo(p.createdAt)}{p.kelasId ? " · khusus kelas" : ""}</p>
+            <p className="text-sm text-muted">{p.pembuat} · {tglIndo(p.createdAt)}{p.kelasId ? " · khusus sesi" : ""}</p>
             {!p.dibaca && <form action={bacaAction}><input type="hidden" name="id" value={p.id} /><Kirim className="btn btn-soft !min-h-10">Tandai sudah dibaca</Kirim></form>}
           </li>
         ))}

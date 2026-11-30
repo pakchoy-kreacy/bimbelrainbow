@@ -10,9 +10,9 @@ import { Ikon3D, type NamaIkon3D } from "@/components/ikon3d";
 type SP = Promise<{ err?: string; msg?: string; q?: string; peran?: string }>;
 
 const PERAN: Record<"ortu" | "tutor" | "admin", { nama: string; ikon: NamaIkon3D; bisa: string; masuk: string }> = {
-  ortu: { nama: "Akun anak", ikon: "anak", bisa: "Dipakai orang tua: melihat perkembangan, jadwal, pengumuman; ajukan izin; bayar SPP.", masuk: "Orang tua masuk dengan memilih kelas dan nama anak." },
+  ortu: { nama: "Akun anak", ikon: "anak", bisa: "Dipakai orang tua: melihat perkembangan, jadwal, pengumuman; ajukan izin; bayar SPP.", masuk: "Orang tua masuk dengan memilih sesi dan nama anak." },
   tutor: { nama: "Guru", ikon: "pensil", bisa: "Mengajar, lalu merekap perkembangan belajar (nilai, modul, catatan) dan kehadiran di kelasnya; setujui izin.", masuk: "Masuk dengan namanya." },
-  admin: { nama: "Admin", ikon: "kunci", bisa: "Merekap administrasi (murid, SPP, akun, pengaturan) dan bisa mengakses semua menu, termasuk kelas semua guru.", masuk: "Masuk dengan namanya." },
+  admin: { nama: "Admin", ikon: "kunci", bisa: "Merekap administrasi (murid, SPP, akun, pengaturan) dan bisa mengakses semua menu, termasuk sesi semua guru.", masuk: "Masuk dengan namanya." },
 };
 
 export default async function Akun({ searchParams }: { searchParams: SP }) {

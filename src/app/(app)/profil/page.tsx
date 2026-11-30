@@ -31,11 +31,11 @@ const MENU_ADMIN: Menu[] = [
   { href: "/tentang", t: "Tentang kami", d: "Visi & misi bimbel", i: "matahari" },
 ];
 const MENU_TUTOR: Menu[] = [
-  { href: "/tutor", t: "Kelas saya", d: "Isi absen, nilai, modul, catatan", i: "sekolah" },
+  { href: "/tutor", t: "Sesi saya", d: "Isi absen, nilai, modul, catatan", i: "sekolah" },
   { href: "/rekap", t: "Rekap bulanan", d: "Perkembangan & kehadiran; unduh Excel", i: "grafik" },
   { href: "/persetujuan", t: "Izin / sakit", d: "Setujui pengajuan orang tua", i: "sakit" },
-  { href: "/pengumuman", t: "Pengumuman", d: "Kirim info ke kelas", i: "toa" },
-  { href: "/activity", t: "Activity Time", d: "Kegiatan kelas", i: "palet" },
+  { href: "/pengumuman", t: "Pengumuman", d: "Kirim info ke sesi", i: "toa" },
+  { href: "/activity", t: "Activity Time", d: "Kegiatan sesi", i: "palet" },
   { href: "/galeri", t: "Galeri", d: "Unggah foto kegiatan", i: "kamera" },
   { href: "/tentang", t: "Tentang kami", d: "Visi & misi bimbel", i: "matahari" },
   { href: "/panduan", t: "Panduan", d: "Cara pakai aplikasi", i: "buku" },
