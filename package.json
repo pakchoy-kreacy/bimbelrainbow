@@ -12,6 +12,7 @@
     "db:migrate": "tsx --env-file-if-exists=.env.local scripts/migrate.ts",
     "db:admin": "tsx --env-file-if-exists=.env.local scripts/admin.ts",
     "db:siapkan": "tsx --env-file-if-exists=.env.local scripts/siapkan.ts",
+    "db:jadwal-sesi": "tsx --env-file-if-exists=.env.local scripts/jadwal-sesi.ts",
     "db:seed": "tsx --env-file-if-exists=.env.local scripts/seed.ts",
     "typecheck": "tsc --noEmit"
   },
