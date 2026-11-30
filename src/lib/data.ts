@@ -1141,20 +1141,20 @@ export async function listFoto(db: DB, u: SessionUser, kegiatanId?: number | nul
   const cond: SQL[] = [eq(galeriFoto.cabangId, u.cabangId)];
   if (kegiatanId) cond.push(eq(galeriFoto.kegiatanId, kegiatanId));
   return db.select({
-    id: galeriFoto.id, keterangan: galeriFoto.keterangan, kegiatanId: galeriFoto.kegiatanId, kegiatan: kegiatan.judul,
+    id: galeriFoto.id, jenis: galeriFoto.jenis, keterangan: galeriFoto.keterangan, kegiatanId: galeriFoto.kegiatanId, kegiatan: kegiatan.judul,
     pembuatId: galeriFoto.pembuatId, pembuat: users.nama, createdAt: galeriFoto.createdAt,
   }).from(galeriFoto).innerJoin(users, eq(users.id, galeriFoto.pembuatId)).leftJoin(kegiatan, eq(kegiatan.id, galeriFoto.kegiatanId))
     .where(and(...cond)).orderBy(desc(galeriFoto.createdAt), desc(galeriFoto.id));
 }
 
-export async function simpanFoto(db: DB, u: SessionUser, p: { fileKey: string; keterangan?: string | null; kegiatanId?: number | null }) {
+export async function simpanFoto(db: DB, u: SessionUser, p: { fileKey: string; keterangan?: string | null; kegiatanId?: number | null; jenis?: "foto" | "video" }) {
   butuhPeran(u, "tutor", "admin");
   if (p.kegiatanId) {
     const [k] = await db.select().from(kegiatan).where(and(eq(kegiatan.id, p.kegiatanId), eq(kegiatan.cabangId, u.cabangId)));
     if (!k) throw new AccessError("Kegiatan tidak ditemukan.");
   }
   const [row] = await db.insert(galeriFoto).values({
-    cabangId: u.cabangId, fileKey: p.fileKey, keterangan: p.keterangan?.trim() || null, kegiatanId: p.kegiatanId ?? null, pembuatId: u.id,
+    cabangId: u.cabangId, fileKey: p.fileKey, jenis: p.jenis ?? "foto", keterangan: p.keterangan?.trim() || null, kegiatanId: p.kegiatanId ?? null, pembuatId: u.id,
   }).returning({ id: galeriFoto.id });
   await audit(db, u, "unggah_foto", "galeri_foto", row.id);
   return row.id;
@@ -1172,9 +1172,9 @@ export async function hapusFoto(db: DB, u: SessionUser, id: number) {
 
 /** Kunci file foto bila pengguna boleh melihatnya (pengguna yang sudah masuk di cabang yang sama). */
 export async function fileFoto(db: DB, u: SessionUser, id: number) {
-  const [f] = await db.select({ key: galeriFoto.fileKey }).from(galeriFoto)
+  const [f] = await db.select({ key: galeriFoto.fileKey, jenis: galeriFoto.jenis }).from(galeriFoto)
     .where(and(eq(galeriFoto.id, id), eq(galeriFoto.cabangId, u.cabangId)));
-  return f?.key ?? null;
+  return f ?? null;
 }
 
 /** Buat Sesi 1 sampai Sesi 5 sekaligus (yang sudah ada dilewati). */

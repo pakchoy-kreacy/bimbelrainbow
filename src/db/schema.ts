@@ -239,6 +239,8 @@ export const galeriFoto = pgTable("galeri_foto", {
   cabangId: integer("cabang_id").notNull().references(() => cabang.id),
   kegiatanId: integer("kegiatan_id").references(() => kegiatan.id, { onDelete: "set null" }),
   fileKey: text("file_key").notNull(),
+  /** foto | video */
+  jenis: text("jenis").default("foto").notNull(),
   keterangan: text("keterangan"),
   pembuatId: integer("pembuat_id").notNull().references(() => users.id),
   createdAt: timestamp("created_at").defaultNow().notNull(),

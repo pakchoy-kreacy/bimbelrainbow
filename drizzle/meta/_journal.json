@@ -50,6 +50,13 @@
       "when": 1796026190817,
       "tag": "0006_windy_grandmaster",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796027352945,
+      "tag": "0007_strange_exiles",
+      "breakpoints": true
     }
   ]
 }

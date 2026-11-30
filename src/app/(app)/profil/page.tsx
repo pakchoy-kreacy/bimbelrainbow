@@ -26,7 +26,7 @@ const MENU_ADMIN: Menu[] = [
   { href: "/persetujuan", t: "Izin / sakit", d: "Pengajuan yang menunggu", i: "sakit" },
   { href: "/pengumuman", t: "Pengumuman", d: "Kirim info ke orang tua", i: "toa" },
   { href: "/activity", t: "Activity Time", d: "Kegiatan harian dan acara", i: "palet" },
-  { href: "/galeri", t: "Galeri", d: "Foto kegiatan untuk orang tua", i: "kamera" },
+  { href: "/galeri", t: "Galeri", d: "Foto & video untuk orang tua", i: "kamera" },
   { href: "/panduan", t: "Panduan", d: "Cara pakai aplikasi", i: "buku" },
   { href: "/tentang", t: "Tentang kami", d: "Visi & misi bimbel", i: "matahari" },
 ];
@@ -36,7 +36,7 @@ const MENU_TUTOR: Menu[] = [
   { href: "/persetujuan", t: "Izin / sakit", d: "Setujui pengajuan orang tua", i: "sakit" },
   { href: "/pengumuman", t: "Pengumuman", d: "Kirim info ke sesi", i: "toa" },
   { href: "/activity", t: "Activity Time", d: "Kegiatan sesi", i: "palet" },
-  { href: "/galeri", t: "Galeri", d: "Unggah foto kegiatan", i: "kamera" },
+  { href: "/galeri", t: "Galeri", d: "Unggah foto & video kegiatan", i: "kamera" },
   { href: "/tentang", t: "Tentang kami", d: "Visi & misi bimbel", i: "matahari" },
   { href: "/panduan", t: "Panduan", d: "Cara pakai aplikasi", i: "buku" },
 ];

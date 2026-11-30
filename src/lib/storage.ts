@@ -65,3 +65,36 @@ export async function hapusFile(kunci: string) {
     // File yang sudah tidak ada tidak perlu dilaporkan.
   }
 }
+
+export const blobAktif = () => useBlob();
+
+/**
+ * Baca berkas dengan dukungan Range (dibutuhkan pemutar video, terutama iPhone).
+ * Mengembalikan status 206 bila sebagian diminta.
+ */
+export async function bacaFileRange(kunci: string, range: string | null): Promise<Response | null> {
+  if (useBlob()) {
+    const r = await get(kunci, { access: "private", ...(range ? { headers: { range } } : {}) });
+    if (!r || !r.stream) return null;
+    const h = new Headers({ "Content-Type": r.blob.contentType ?? "application/octet-stream", "Accept-Ranges": "bytes", "Cache-Control": "private, max-age=86400" });
+    for (const k of ["content-range", "content-length"]) { const v = r.headers.get(k); if (v) h.set(k, v); }
+    return new Response(r.stream as unknown as BodyInit, { status: r.headers.get("content-range") ? 206 : 200, headers: h });
+  }
+  try {
+    const p = path.join(process.cwd(), "storage", kunci);
+    const data = await readFile(p);
+    const tipe = kunci.endsWith(".mp4") ? "video/mp4" : kunci.endsWith(".mov") ? "video/quicktime" : kunci.endsWith(".webm") ? "video/webm"
+      : kunci.endsWith(".png") ? "image/png" : kunci.endsWith(".webp") ? "image/webp" : "image/jpeg";
+    const m = range?.match(/bytes=(\d*)-(\d*)/);
+    if (m) {
+      const awal = m[1] ? Number(m[1]) : Math.max(0, data.length - Number(m[2]));
+      const akhir = m[1] && m[2] ? Math.min(Number(m[2]), data.length - 1) : data.length - 1;
+      return new Response(new Uint8Array(data.subarray(awal, akhir + 1)), { status: 206, headers: {
+        "Content-Type": tipe, "Accept-Ranges": "bytes", "Content-Range": `bytes ${awal}-${akhir}/${data.length}`, "Content-Length": String(akhir - awal + 1),
+      } });
+    }
+    return new Response(new Uint8Array(data), { headers: { "Content-Type": tipe, "Accept-Ranges": "bytes", "Content-Length": String(data.length), "Cache-Control": "private, max-age=86400" } });
+  } catch {
+    return null;
+  }
+}

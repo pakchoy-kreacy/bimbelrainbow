@@ -475,3 +475,37 @@ export async function simpanBiodataAction(f: FormData) {
     return "Biodata tersimpan. Terima kasih!";
   });
 }
+
+const TIPE_VIDEO: Record<string, string> = { "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm", "video/3gpp": "3gp" };
+
+/** Simpan video yang sudah diunggah langsung ke Vercel Blob (dipanggil setelah upload dari HP selesai). */
+export async function simpanVideoAction(p: { pathname: string; kegiatanId: number; keterangan: string }) {
+  const u = await requireUser("tutor", "admin");
+  if (u.intip) return { error: "Mode cek hanya untuk melihat." };
+  if (!p.pathname.startsWith(`galeri/cabang-${u.cabangId}/`)) return { error: "Lokasi berkas tidak valid." };
+  const { head } = await import("@vercel/blob");
+  try { await head(p.pathname); } catch { return { error: "Video tidak ditemukan di penyimpanan." }; }
+  try {
+    await d.simpanFoto(getDb(), u, { fileKey: p.pathname, jenis: "video", keterangan: p.keterangan || null, kegiatanId: p.kegiatanId > 0 ? p.kegiatanId : null });
+  } catch (e) {
+    if (e instanceof d.AccessError || e instanceof d.RuleError) return { error: e.message };
+    throw e;
+  }
+  return { ok: true };
+}
+
+/** Unggah video kecil lewat server (dipakai bila Vercel Blob tidak aktif, mis. di komputer lokal). */
+export async function unggahVideoLokalAction(f: FormData) {
+  const kg = num(f, "kegiatanId");
+  await jalankan(kg > 0 ? `/galeri?kegiatan=${kg}` : "/galeri", ["tutor", "admin"], async (u, db) => {
+    const file = f.get("video");
+    if (!(file instanceof File) || file.size === 0) throw new d.RuleError("Pilih video.");
+    const ext = TIPE_VIDEO[file.type];
+    if (!ext) throw new d.RuleError("Video harus MP4, MOV, atau WebM.");
+    if (file.size > 3.8 * 1024 * 1024) throw new d.RuleError("Tanpa penyimpanan Blob, video maksimal 3,8 MB.");
+    const kunci = `galeri/cabang-${u.cabangId}/${randomUUID()}.${ext}`;
+    await simpanFile(kunci, Buffer.from(await file.arrayBuffer()), file.type);
+    await d.simpanFoto(db, u, { fileKey: kunci, jenis: "video", keterangan: str(f, "keterangan") || null, kegiatanId: kg > 0 ? kg : null });
+    return "Video diunggah.";
+  });
+}

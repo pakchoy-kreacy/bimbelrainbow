@@ -440,7 +440,7 @@ describe("Activity Time & galeri", () => {
 
     const foto = await d.simpanFoto(db, guru, { fileKey: "galeri/x.jpg", kegiatanId: kg, keterangan: "Seru" });
     expect((await d.listFoto(db, ortuKelas1)).some((f) => f.id === foto)).toBe(true); // galeri untuk semua ortu cabang
-    expect(await d.fileFoto(db, ortuKelas0, foto)).toBe("galeri/x.jpg");
+    expect((await d.fileFoto(db, ortuKelas0, foto))?.key).toBe("galeri/x.jpg");
     expect((await d.listKegiatan(db, guru)).find((k) => k.id === kg)?.jumlahFoto).toBe(1);
     await expect(d.simpanFoto(db, ortuKelas0, { fileKey: "x" })).rejects.toThrow(d.AccessError);
     await expect(d.hapusFoto(db, sess(s.tutors[1]), foto)).rejects.toThrow(d.AccessError); // bukan pengunggah

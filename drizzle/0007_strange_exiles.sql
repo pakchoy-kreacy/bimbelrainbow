@@ -1,0 +1,1 @@
+ALTER TABLE "galeri_foto" ADD COLUMN "jenis" text DEFAULT 'foto' NOT NULL;

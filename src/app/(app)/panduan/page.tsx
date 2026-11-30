@@ -34,7 +34,7 @@ const TUTOR: Bagian[] = [
   ]},
   { judul: "Izin dan pengumuman", langkah: [
     "Menu Izin: setujui atau tolak pengajuan orang tua. Yang disetujui otomatis tercatat di absensi.",
-    "Menu Info: kirim pengumuman ke orang tua sesi Anda.",
+    "Lainnya → Pengumuman: kirim info ke orang tua sesi Anda. Lainnya → Galeri: unggah foto & video kegiatan.",
   ]},
 ];
 
