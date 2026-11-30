@@ -8,8 +8,8 @@ const ADMIN: Bagian[] = [
   { judul: "Persiapan pertama (sekali saja)", langkah: [
     <>Buka <Link className="font-black text-primary underline" href="/admin/pengaturan">Pengaturan</Link>: pasang QRIS dan isi WhatsApp admin.</>,
     <>Buka <Link className="font-black text-primary underline" href="/admin/akun">Akun & PIN</Link>: tambah akun setiap guru.</>,
-    <>Buka <Link className="font-black text-primary underline" href="/admin/kelas">Kelas</Link>: buat level, isi modul tiap level, buat kelas, pilih guru, tambah jadwal.</>,
-    <>Buka <Link className="font-black text-primary underline" href="/admin/murid">Murid</Link>: unduh template Excel, isi nama anak dan kelas, lalu impor. Setiap anak otomatis bisa dipakai orang tuanya untuk masuk.</>,
+    <>Buka <Link className="font-black text-primary underline" href="/admin/kelas">Kelas</Link>: ketuk <b>Pasang</b> kurikulum Bimba (Baca, Tulis, Hitung), lalu buat kelas, pilih guru, tambah jadwal.</>,
+    <>Buka <Link className="font-black text-primary underline" href="/admin/murid">Murid</Link>: unduh template Excel, isi nama anak, kelas, dan level Baca/Tulis/Hitung, lalu impor. Setiap anak otomatis bisa dipakai orang tuanya untuk masuk.</>,
     <>Buka <Link className="font-black text-primary underline" href="/admin/tagihan">SPP</Link>: buat tagihan bulan ini untuk semua murid.</>,
   ]},
   { judul: "Membagikan ke orang tua", langkah: [

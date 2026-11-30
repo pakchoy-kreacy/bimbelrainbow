@@ -3,7 +3,8 @@ import Link from "next/link";
 import { getDb } from "@/db";
 import { jadwalMurid, listMurid, listPengumuman, listTagihan, perkembangan } from "@/lib/data";
 import { pilihAnak, requireUser } from "@/lib/session";
-import { Flash, HARI, Pilih, Progress, rupiah, type SP , periodeIndo } from "@/components/ui";
+import { Flash, HARI, Pilih, rupiah, type SP, periodeIndo } from "@/components/ui";
+import { gayaMapel } from "@/components/mapel";
 import { Ikon3D, type NamaIkon3D } from "@/components/ikon3d";
 
 type Menu = { href?: string; t: string; i: NamaIkon3D; tile: string; catatan?: string };
@@ -31,7 +32,6 @@ export default async function Beranda({ searchParams }: { searchParams: SP }) {
   const infoBaru = info.filter((x) => !x.dibaca).length;
   const { hari, jam } = sekarangJakarta();
   const berikut = jadwal.find((j) => j.hari > hari || (j.hari === hari && j.jamMulai >= jam)) ?? jadwal[0];
-  const modulPct = p && p.modulTotal ? Math.round((p.modulSelesai / p.modulTotal) * 100) : 0;
 
   const menu: Menu[] = [
     { href: aktif ? `/anak/${aktif.id}` : undefined, t: "Perkembangan", i: "tunas", tile: "bg-mint-soft" },
@@ -60,11 +60,25 @@ export default async function Beranda({ searchParams }: { searchParams: SP }) {
         </div>
         {p ? (
           <div className="space-y-4 p-5">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-sm font-bold text-muted">Level sekarang</span>
-              <span className="rounded-full bg-sun px-3 py-1 text-sm font-black">{p.level?.nama ?? "Belum ada level"}</span>
-            </div>
-            <Progress value={modulPct} label={`Modul ${p.modulSelesai} dari ${p.modulTotal} selesai`} />
+            {p.mapel.length === 0 ? (
+              <p className="text-sm font-bold text-muted">Level Baca, Tulis, Hitung belum diatur guru.</p>
+            ) : (
+              <ul className="space-y-3" aria-label="Perkembangan per mata pelajaran">
+                {p.mapel.map((m) => {
+                  const g = gayaMapel(m.mapel);
+                  const pct = m.modulTotal ? Math.round((m.modulSelesai / m.modulTotal) * 100) : 0;
+                  return (
+                    <li key={m.mapel} className="flex items-center gap-3">
+                      <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${g.tile}`}><Ikon3D n={g.ikon} size={28} /></span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex justify-between gap-2 text-sm font-black"><span className={g.teks}>{m.mapel} · <span className="text-ink">{m.level.nama.replace(`${m.mapel} `, "")}</span></span><span className="text-muted">{m.modulSelesai}/{m.modulTotal}</span></span>
+                        <span className="mt-1 block h-3 overflow-hidden rounded-full bg-line"><span className="block h-full rounded-full" style={{ width: `${Math.max(pct, 4)}%`, background: g.bar }} /></span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
             <div className="grid grid-cols-3 gap-2 text-center">
               <div className="rounded-2xl bg-primary-soft p-3">
                 <div className="text-2xl font-black text-primary">{p.kehadiranBulanIni === null ? "-" : `${p.kehadiranBulanIni}%`}</div>

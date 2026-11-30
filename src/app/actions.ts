@@ -95,6 +95,7 @@ export async function nilaiAction(f: FormData) {
   await jalankan(`/tutor/kelas/${kelasId}?buka=${num(f, "muridId")}`, ["tutor", "admin"], async (u, db) => {
     await d.simpanNilai(db, u, {
       muridId: num(f, "muridId"), judul: str(f, "judul") || "Tes", tanggal: d.hariIni(), nilai: num(f, "nilai"),
+      levelId: num(f, "levelId") > 0 ? num(f, "levelId") : null,
     });
     return "Nilai tersimpan.";
   });
@@ -284,7 +285,7 @@ const KL = "/admin/kelas";
 
 export async function buatLevelAction(f: FormData) {
   await jalankan(KL, ["admin"], async (u, db) => {
-    await d.buatLevel(db, u, { nama: str(f, "nama"), nilaiMin: num(f, "nilaiMin"), hadirMin: num(f, "hadirMin") });
+    await d.buatLevel(db, u, { nama: str(f, "nama"), mapel: str(f, "mapel"), nilaiMin: num(f, "nilaiMin"), hadirMin: num(f, "hadirMin") });
     return "Level ditambahkan.";
   });
 }
@@ -356,9 +357,9 @@ export async function anggotaKelasAction(f: FormData) {
 
 export async function naikLevelAction(f: FormData) {
   const kelasId = num(f, "kelasId");
-  await jalankan(`/tutor/kelas/${kelasId}`, ["tutor", "admin"], async (u, db) => {
+  await jalankan(`/tutor/kelas/${kelasId}?buka=${num(f, "muridId")}`, ["tutor", "admin"], async (u, db) => {
     await d.naikLevel(db, u, num(f, "muridId"), num(f, "levelId"));
-    return "Level murid dinaikkan.";
+    return "Level murid disimpan.";
   });
 }
 
@@ -368,7 +369,10 @@ const PG = "/admin/pengaturan";
 
 export async function profilBimbelAction(f: FormData) {
   await jalankan(PG, ["admin"], async (u, db) => {
-    await d.simpanProfilBimbel(db, u, { nama: str(f, "nama"), alamat: str(f, "alamat"), whatsapp: str(f, "whatsapp") });
+    await d.simpanProfilBimbel(db, u, {
+      nama: str(f, "nama"), alamat: str(f, "alamat"), whatsapp: str(f, "whatsapp"),
+      bankNama: str(f, "bankNama"), bankNorek: str(f, "bankNorek"), bankAtasNama: str(f, "bankAtasNama"),
+    });
     return "Profil bimbel disimpan.";
   });
 }
@@ -436,5 +440,12 @@ export async function hapusFotoAction(f: FormData) {
     const key = await d.hapusFoto(db, u, num(f, "id"));
     await hapusFile(key);
     return "Foto dihapus.";
+  });
+}
+
+export async function pasangKurikulumAction() {
+  await jalankan("/admin/kelas", ["admin"], async (u, db) => {
+    const r = await d.pasangKurikulum(db, u);
+    return r.nLevel ? `Kurikulum dipasang: ${r.nLevel} level, ${r.nModul} modul (Baca, Tulis, Hitung).` : "Semua level kurikulum Bimba sudah ada.";
   });
 }

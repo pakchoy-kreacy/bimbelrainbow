@@ -62,16 +62,19 @@ export default async function Rekap({ searchParams }: { searchParams: SP }) {
             <div className="flex items-start justify-between gap-2">
               <div>
                 <div className="font-black">{b.murid}</div>
-                <div className="text-xs font-bold text-muted">{b.kelas} · {b.level ?? "tanpa level"}</div>
+                <div className="text-xs font-bold text-muted">{b.kelas}</div>
               </div>
               {b.spp !== undefined && (b.spp ? <span className={`rounded-full px-2.5 py-1 text-xs font-black ${SPP[b.spp][1]}`}>{SPP[b.spp][0]}</span>
                 : <span className="text-xs font-bold text-muted">Tanpa tagihan</span>)}
             </div>
             <div className="grid grid-cols-3 gap-2 text-center text-xs font-bold text-muted">
-              <div className="rounded-xl bg-bg p-2"><b className="block text-base text-ink">{b.modulSelesai}/{b.modulTotal}</b>modul</div>
+              <div className="rounded-xl bg-bg p-2"><b className="block text-base text-ink">{b.mapel.reduce((x, m) => x + m.selesai, 0)}</b>modul selesai</div>
               <div className="rounded-xl bg-bg p-2"><b className={`block text-base ${b.rataNilai !== null && b.rataNilai < 70 ? "text-pink" : "text-ink"}`}>{b.rataNilai ?? "-"}</b>rata nilai ({b.jumlahTes} tes)</div>
               <div className="rounded-xl bg-bg p-2"><b className={`block text-base ${b.alfa >= 2 ? "text-pink" : "text-ink"}`}>{b.persenHadir === null ? "-" : `${b.persenHadir}%`}</b>hadir</div>
             </div>
+            {b.mapel.length > 0 && (
+              <p className="text-xs font-bold">{b.mapel.map((m) => `${m.level} ${m.selesai}/${m.total}`).join(" · ")}</p>
+            )}
             <p className="text-xs font-bold text-muted">Hadir {b.hadir} · izin {b.izin} · sakit {b.sakit} · alfa {b.alfa}</p>
           </li>
         ))}

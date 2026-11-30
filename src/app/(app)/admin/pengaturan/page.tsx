@@ -38,6 +38,15 @@ export default async function Pengaturan({ searchParams }: { searchParams: SP })
           <div><label className="label" htmlFor="whatsapp">WhatsApp admin</label>
             <input id="whatsapp" name="whatsapp" type="tel" inputMode="tel" defaultValue={c?.whatsapp ?? ""} className="input" placeholder="08xxxxxxxxxx" />
             <p className="mt-1 text-sm font-semibold text-muted">Dipakai orang tua untuk menghubungi admin, misalnya saat lupa PIN.</p></div>
+          <fieldset className="space-y-3 rounded-2xl bg-bg p-3">
+            <legend className="px-1 font-black">Rekening transfer SPP</legend>
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-2">
+              <div><label className="label text-sm" htmlFor="bankNama">Bank</label><input id="bankNama" name="bankNama" defaultValue={c?.bankNama ?? ""} className="input" placeholder="BCA" /></div>
+              <div><label className="label text-sm" htmlFor="bankNorek">Nomor rekening</label><input id="bankNorek" name="bankNorek" inputMode="numeric" defaultValue={c?.bankNorek ?? ""} className="input" /></div>
+            </div>
+            <div><label className="label text-sm" htmlFor="bankAtasNama">Atas nama</label><input id="bankAtasNama" name="bankAtasNama" defaultValue={c?.bankAtasNama ?? ""} className="input" /></div>
+            <p className="text-sm font-semibold text-muted">Tampil di halaman Bayar SPP bersama QRIS. Kosongkan bila hanya menerima QRIS.</p>
+          </fieldset>
           <Kirim className="btn w-full">Simpan profil</Kirim>
         </form>
       </section>

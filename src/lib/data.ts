@@ -8,7 +8,7 @@ import type { DB } from "@/db";
 import {
   absensi, catatanTutor, jadwal, kelas, kelasMurid, kemajuanModul, levels, logAudit,
   modul, murid, pembayaran, pengajuanIzin, pengumuman, pengumumanDibaca, tagihan,
-  tesNilai, users, kegiatan, galeriFoto,
+  tesNilai, users, kegiatan, galeriFoto, muridLevel,
 } from "@/db/schema";
 import { hashPin, normalisasiHp, normalNama, validPin, type SessionUser } from "./auth-core";
 
@@ -82,42 +82,81 @@ export async function muridDiKelas(db: DB, u: SessionUser, kelasId: number) {
 
 // ---------- F3 Perkembangan anak ----------
 
+export type ProgresMapel = {
+  mapel: string;
+  level: typeof levels.$inferSelect;
+  levelBerikut: typeof levels.$inferSelect | null;
+  modul: (typeof modul.$inferSelect & { selesai: boolean })[];
+  modulSelesai: number; modulTotal: number;
+  rataNilai: number | null; jumlahTes: number;
+  layakNaik: boolean;
+};
+
+/** Level aktif anak per mata pelajaran. */
+export async function levelAnak(db: DB, muridIds: number[]) {
+  if (!muridIds.length) return [];
+  return db.select({ muridId: muridLevel.muridId, mapel: muridLevel.mapel, levelId: muridLevel.levelId })
+    .from(muridLevel).where(inArray(muridLevel.muridId, muridIds));
+}
+
+/** Pasang/ganti level anak; mapel diambil dari level itu. */
+async function aturLevelAnak(db: DB, cabangId: number, muridId: number, levelId: number) {
+  const [lv] = await db.select().from(levels).where(and(eq(levels.id, levelId), eq(levels.cabangId, cabangId)));
+  if (!lv) throw new AccessError("Level tidak ditemukan.");
+  await db.insert(muridLevel).values({ muridId, mapel: lv.mapel, levelId })
+    .onConflictDoUpdate({ target: [muridLevel.muridId, muridLevel.mapel], set: { levelId, updatedAt: new Date() } });
+  await db.update(murid).set({ levelId, updatedAt: new Date() }).where(eq(murid.id, muridId));
+  return lv;
+}
+
+const urutMapel = (m: string) => { const i = ["Baca", "Tulis", "Hitung"].indexOf(m); return i < 0 ? 9 : i; };
+
 export async function perkembangan(db: DB, u: SessionUser, muridId: number) {
   const m = await getMurid(db, u, muridId);
-  const [lv] = m.levelId ? await db.select().from(levels).where(eq(levels.id, m.levelId)) : [];
-  const modulLevel = m.levelId
-    ? await db.select().from(modul).where(eq(modul.levelId, m.levelId)).orderBy(asc(modul.urutan)) : [];
-  const selesai = await db.select({ modulId: kemajuanModul.modulId }).from(kemajuanModul)
-    .where(eq(kemajuanModul.muridId, m.id));
-  const selesaiSet = new Set(selesai.map((s) => s.modulId));
-  const nilai = await db.select().from(tesNilai).where(eq(tesNilai.muridId, m.id)).orderBy(desc(tesNilai.tanggal));
   const bulan = hariIni().slice(0, 7);
   const [th, bl] = bulan.split("-").map(Number);
   const bulanDepan = bl === 12 ? `${th + 1}-01-01` : `${th}-${String(bl + 1).padStart(2, "0")}-01`;
-  const abs = await db.select({ status: absensi.status }).from(absensi).where(and(
-    eq(absensi.muridId, m.id), gte(absensi.tanggal, bulan + "-01"), lt(absensi.tanggal, bulanDepan)));
+  const [lvAnak, semuaLevel, selesai, nilai, abs, catatan] = await Promise.all([
+    levelAnak(db, [m.id]),
+    db.select().from(levels).where(eq(levels.cabangId, m.cabangId)).orderBy(asc(levels.urutan)),
+    db.select({ modulId: kemajuanModul.modulId }).from(kemajuanModul).where(eq(kemajuanModul.muridId, m.id)),
+    db.select({ id: tesNilai.id, judul: tesNilai.judul, tanggal: tesNilai.tanggal, nilai: tesNilai.nilai, levelId: tesNilai.levelId })
+      .from(tesNilai).where(eq(tesNilai.muridId, m.id)).orderBy(desc(tesNilai.tanggal), desc(tesNilai.id)),
+    db.select({ status: absensi.status }).from(absensi).where(and(
+      eq(absensi.muridId, m.id), gte(absensi.tanggal, bulan + "-01"), lt(absensi.tanggal, bulanDepan))),
+    db.select({ isi: catatanTutor.isi, tanggal: catatanTutor.tanggal, tutor: users.nama }).from(catatanTutor)
+      .innerJoin(users, eq(users.id, catatanTutor.tutorId)).where(eq(catatanTutor.muridId, m.id))
+      .orderBy(desc(catatanTutor.tanggal), desc(catatanTutor.id)).limit(1),
+  ]);
+  const idLevel = lvAnak.map((x) => x.levelId);
+  const modulLevel = idLevel.length
+    ? await db.select().from(modul).where(inArray(modul.levelId, idLevel)).orderBy(asc(modul.urutan)) : [];
+  const selesaiSet = new Set(selesai.map((x) => x.modulId));
   const hadir = abs.filter((a) => a.status === "hadir").length;
   const alfa = abs.filter((a) => a.status === "alfa").length;
-  const [catatan] = await db.select({
-    isi: catatanTutor.isi, tanggal: catatanTutor.tanggal, tutor: users.nama,
-  }).from(catatanTutor).innerJoin(users, eq(users.id, catatanTutor.tutorId))
-    .where(eq(catatanTutor.muridId, m.id)).orderBy(desc(catatanTutor.tanggal), desc(catatanTutor.id)).limit(1);
+  const kehadiranBulanIni = hadir + alfa ? Math.round((hadir / (hadir + alfa)) * 100) : null;
+  const namaLevel = new Map(semuaLevel.map((l) => [l.id, l.nama]));
 
-  const nilaiLevel = nilai.filter((n) => n.levelId === m.levelId);
-  const rata = nilaiLevel.length ? nilaiLevel.reduce((s, n) => s + n.nilai, 0) / nilaiLevel.length : null;
-  const penyebut = hadir + alfa;
+  const mapel: ProgresMapel[] = lvAnak.map((x) => {
+    const level = semuaLevel.find((l) => l.id === x.levelId)!;
+    const urut = semuaLevel.filter((l) => l.mapel === level.mapel);
+    const mods = modulLevel.filter((md) => md.levelId === level.id).map((md) => ({ ...md, selesai: selesaiSet.has(md.id) }));
+    const nl = nilai.filter((n) => n.levelId === level.id);
+    const rata = nl.length ? Math.round(nl.reduce((a, n) => a + n.nilai, 0) / nl.length) : null;
+    const selesaiN = mods.filter((md) => md.selesai).length;
+    return {
+      mapel: level.mapel, level, levelBerikut: urut[urut.findIndex((l) => l.id === level.id) + 1] ?? null,
+      modul: mods, modulSelesai: selesaiN, modulTotal: mods.length, rataNilai: rata, jumlahTes: nl.length,
+      layakNaik: mods.length > 0 && selesaiN === mods.length && (rata ?? 0) >= level.nilaiMin && (kehadiranBulanIni ?? 0) >= level.hadirMin,
+    };
+  }).sort((a, b) => urutMapel(a.mapel) - urutMapel(b.mapel));
+
   return {
     murid: m,
-    level: lv ?? null,
-    modul: modulLevel.map((x) => ({ ...x, selesai: selesaiSet.has(x.id) })),
-    modulSelesai: modulLevel.filter((x) => selesaiSet.has(x.id)).length,
-    modulTotal: modulLevel.length,
-    nilai,
-    kehadiranBulanIni: penyebut ? Math.round((hadir / penyebut) * 100) : null,
-    catatanTerbaru: catatan ?? null,
-    syaratNaik: lv ? {
-      nilaiMin: lv.nilaiMin, hadirMin: lv.hadirMin, rataNilai: rata === null ? null : Math.round(rata),
-    } : null,
+    mapel,
+    nilai: nilai.map((n) => ({ ...n, level: n.levelId ? namaLevel.get(n.levelId) ?? null : null })),
+    kehadiranBulanIni,
+    catatanTerbaru: catatan[0] ?? null,
   };
 }
 
@@ -169,14 +208,17 @@ export async function simpanAbsensi(
 }
 
 export async function simpanNilai(
-  db: DB, u: SessionUser, p: { muridId: number; judul: string; tanggal: string; nilai: number },
+  db: DB, u: SessionUser, p: { muridId: number; judul: string; tanggal: string; nilai: number; levelId?: number | null },
 ) {
   butuhPeran(u, "tutor", "admin");
   if (!Number.isInteger(p.nilai) || p.nilai < 0 || p.nilai > 100) throw new RuleError("Nilai harus 0-100.");
   const m = await getMurid(db, u, p.muridId);
+  const lv = await levelAnak(db, [m.id]);
+  let levelId = p.levelId ?? null;
+  if (levelId && !lv.some((x) => x.levelId === levelId)) throw new RuleError("Level itu bukan level anak saat ini.");
+  if (!levelId && lv.length === 1) levelId = lv[0].levelId;
   const [row] = await db.insert(tesNilai).values({
-    cabangId: u.cabangId, muridId: m.id, levelId: m.levelId, judul: p.judul, tanggal: p.tanggal,
-    nilai: p.nilai, dicatatOleh: u.id,
+    cabangId: u.cabangId, muridId: m.id, levelId, judul: p.judul, tanggal: p.tanggal, nilai: p.nilai, dicatatOleh: u.id,
   }).returning({ id: tesNilai.id });
   await audit(db, u, "tambah_nilai", "tes_nilai", row.id, p);
 }
@@ -185,7 +227,8 @@ export async function tandaiModulSelesai(db: DB, u: SessionUser, muridId: number
   butuhPeran(u, "tutor", "admin");
   const m = await getMurid(db, u, muridId);
   const [mod] = await db.select().from(modul).where(and(eq(modul.id, modulId), eq(modul.cabangId, u.cabangId)));
-  if (!mod || mod.levelId !== m.levelId) throw new RuleError("Modul bukan bagian dari level murid.");
+  const lv = await levelAnak(db, [m.id]);
+  if (!mod || !lv.some((x) => x.levelId === mod.levelId)) throw new RuleError("Modul bukan bagian dari level murid saat ini.");
   await db.insert(kemajuanModul).values({
     cabangId: u.cabangId, muridId: m.id, modulId, tglSelesai: hariIni(),
   }).onConflictDoNothing();
@@ -513,6 +556,23 @@ export async function daftarLevel(db: DB, u: SessionUser) {
   return db.select().from(levels).where(eq(levels.cabangId, u.cabangId)).orderBy(asc(levels.urutan));
 }
 
+/** Pasang kurikulum Bimba (Baca, Tulis, Hitung). Level yang namanya sudah ada dilewati. */
+export async function pasangKurikulum(db: DB, u: SessionUser) {
+  butuhPeran(u, "admin");
+  const { KURIKULUM_BIMBA } = await import("./kurikulum");
+  const ada = await daftarLevel(db, u);
+  let urutan = (ada.at(-1)?.urutan ?? 0);
+  let nLevel = 0, nModul = 0;
+  for (const k of KURIKULUM_BIMBA) {
+    if (ada.some((l) => l.nama.toLowerCase() === k.nama.toLowerCase())) continue;
+    const [lv] = await db.insert(levels).values({ cabangId: u.cabangId, mapel: k.mapel, nama: k.nama, urutan: ++urutan }).returning({ id: levels.id });
+    await db.insert(modul).values(k.modul.map((nama, i) => ({ cabangId: u.cabangId, levelId: lv.id, nama, urutan: i + 1 })));
+    nLevel++; nModul += k.modul.length;
+  }
+  await audit(db, u, "pasang_kurikulum", "levels", null, { nLevel, nModul });
+  return { nLevel, nModul };
+}
+
 async function namaAnakDipakai(db: DB, cabangId: number, nama: string) {
   const [x] = await db.select({ id: murid.id }).from(murid).where(and(
     eq(murid.cabangId, cabangId), eq(murid.aktif, true), sql`lower(${murid.nama}) = ${nama.toLowerCase()}`));
@@ -543,6 +603,7 @@ export async function buatMurid(
     cabangId: u.cabangId, nama, tglLahir: p.tglLahir || null, ortuId: ortu.id, levelId,
   }).returning({ id: murid.id });
   if (p.kelasId) await db.insert(kelasMurid).values({ kelasId: p.kelasId, muridId: row.id });
+  if (levelId) await aturLevelAnak(db, u.cabangId, row.id, levelId);
   await audit(db, u, "buat_murid", "murid", row.id);
   return row.id;
 }
@@ -557,6 +618,7 @@ export async function arsipkanMurid(db: DB, u: SessionUser, id: number) {
 export type BarisImpor = {
   namaAnak: string; namaOrtu?: string | null; hpOrtu?: string | null;
   kelas?: string | null; level?: string | null; tutor?: string | null; tglLahir?: string | null;
+  levelBaca?: string | null; levelTulis?: string | null; levelHitung?: string | null;
 };
 
 /**
@@ -610,8 +672,19 @@ export async function imporBaris(db: DB, u: SessionUser, rows: BarisImpor[]) {
           kelasId = nk.id; dibuat.kelas++;
         }
       }
+      // Level per mapel (kolom Level Baca / Level Tulis / Level Hitung): harus sudah ada di Kelas & level.
+      const semuaLv = await daftarLevel(db, u);
+      const levelIds: number[] = [];
+      for (const [mp, nama] of [["Baca", r.levelBaca], ["Tulis", r.levelTulis], ["Hitung", r.levelHitung]] as const) {
+        if (!nama?.trim()) continue;
+        const cari = normalNama(nama).toLowerCase();
+        const lv = semuaLv.find((l) => l.mapel === mp && (l.nama.toLowerCase() === cari || l.nama.toLowerCase() === `${mp} ${cari}`.toLowerCase()
+          || l.nama.toLowerCase().endsWith(cari)));
+        if (!lv) throw new RuleError(`level ${mp} "${nama}" tidak ditemukan. Pasang kurikulum dulu di Kelas & level.`);
+        levelIds.push(lv.id);
+      }
       // Satu anak = satu akun masuk (orang tua masuk dengan nama anak).
-      await tambahAnak(db, u, { nama: namaAnak, kelasId, levelId, tglLahir: r.tglLahir ?? null, hp: r.hpOrtu ?? null, namaOrtu: r.namaOrtu ?? null });
+      await tambahAnak(db, u, { nama: namaAnak, kelasId, levelId, levelIds, tglLahir: r.tglLahir ?? null, hp: r.hpOrtu ?? null, namaOrtu: r.namaOrtu ?? null });
       dibuat.murid++;
     } catch (e) {
       if (e instanceof RuleError || e instanceof AccessError) galat.push(`Baris ${no}: ${e.message}`);
@@ -662,7 +735,7 @@ const angkaPersen = (n: number, label: string) => {
   if (!Number.isInteger(n) || n < 0 || n > 100) throw new RuleError(`${label} harus 0-100.`);
 };
 
-export async function buatLevel(db: DB, u: SessionUser, p: { nama: string; nilaiMin?: number; hadirMin?: number }) {
+export async function buatLevel(db: DB, u: SessionUser, p: { nama: string; mapel?: string; nilaiMin?: number; hadirMin?: number }) {
   butuhPeran(u, "admin");
   const nama = normalNama(p.nama);
   if (!nama) throw new RuleError("Nama level wajib diisi.");
@@ -671,7 +744,7 @@ export async function buatLevel(db: DB, u: SessionUser, p: { nama: string; nilai
   const nilaiMin = p.nilaiMin ?? 75, hadirMin = p.hadirMin ?? 80;
   angkaPersen(nilaiMin, "Nilai minimal"); angkaPersen(hadirMin, "Kehadiran minimal");
   const [row] = await db.insert(levels).values({
-    cabangId: u.cabangId, nama, urutan: (semua.at(-1)?.urutan ?? 0) + 1, nilaiMin, hadirMin,
+    cabangId: u.cabangId, mapel: normalNama(p.mapel ?? "") || "Umum", nama, urutan: (semua.at(-1)?.urutan ?? 0) + 1, nilaiMin, hadirMin,
   }).returning({ id: levels.id });
   await audit(db, u, "buat_level", "levels", row.id);
   return row.id;
@@ -774,7 +847,11 @@ export async function masukkanKeKelas(db: DB, u: SessionUser, kelasId: number, m
   const k = await kelasKelolaan(db, u, kelasId);
   const m = await getMurid(db, u, muridId);
   await db.insert(kelasMurid).values({ kelasId, muridId: m.id }).onConflictDoNothing();
-  if (!m.levelId && k.levelId) await db.update(murid).set({ levelId: k.levelId, updatedAt: new Date() }).where(eq(murid.id, m.id));
+  if (k.levelId) {
+    const [lk] = await db.select().from(levels).where(eq(levels.id, k.levelId));
+    const ada = (await levelAnak(db, [m.id])).some((x) => x.mapel === lk?.mapel);
+    if (lk && !ada) await aturLevelAnak(db, u.cabangId, m.id, k.levelId);
+  }
   await audit(db, u, "masuk_kelas", "kelas", kelasId, { muridId });
 }
 
@@ -787,23 +864,28 @@ export async function keluarkanDariKelas(db: DB, u: SessionUser, kelasId: number
 }
 
 /** Naikkan level murid (keputusan tutor/admin). */
+/** Naikkan / atur level murid untuk satu mapel (mapel mengikuti level yang dipilih). */
 export async function naikLevel(db: DB, u: SessionUser, muridId: number, levelId: number) {
   butuhPeran(u, "tutor", "admin");
   const m = await getMurid(db, u, muridId);
-  await levelCabang(db, u, levelId);
-  await db.update(murid).set({ levelId, updatedAt: new Date() }).where(eq(murid.id, m.id));
-  await audit(db, u, "naik_level", "murid", m.id, { dari: m.levelId, ke: levelId });
+  const lv = await aturLevelAnak(db, u.cabangId, m.id, levelId);
+  await audit(db, u, "naik_level", "murid", m.id, { mapel: lv.mapel, ke: levelId });
 }
 
 // ---------- Admin: pengaturan bimbel ----------
 
-export async function simpanProfilBimbel(db: DB, u: SessionUser, p: { nama: string; alamat?: string | null; whatsapp?: string | null }) {
+export async function simpanProfilBimbel(db: DB, u: SessionUser, p: {
+  nama: string; alamat?: string | null; whatsapp?: string | null;
+  bankNama?: string | null; bankNorek?: string | null; bankAtasNama?: string | null;
+}) {
   butuhPeran(u, "admin");
   const nama = normalNama(p.nama);
   if (!nama) throw new RuleError("Nama bimbel wajib diisi.");
   const { cabang } = await import("@/db/schema");
   await db.update(cabang).set({
-    nama, alamat: p.alamat?.trim() || null, whatsapp: p.whatsapp ? normalisasiHp(p.whatsapp) : null, updatedAt: new Date(),
+    nama, alamat: p.alamat?.trim() || null, whatsapp: p.whatsapp ? normalisasiHp(p.whatsapp) : null,
+    bankNama: p.bankNama?.trim() || null, bankNorek: p.bankNorek?.replace(/[^\d]/g, "") || null, bankAtasNama: p.bankAtasNama?.trim() || null,
+    updatedAt: new Date(),
   }).where(eq(cabang.id, u.cabangId));
   await audit(db, u, "ubah_profil_bimbel", "cabang", u.cabangId);
 }
@@ -818,7 +900,7 @@ export async function simpanQris(db: DB, u: SessionUser, kunciFile: string) {
 /** Tambah anak beserta akun masuknya (orang tua masuk dengan nama anak, PIN awal 123456). */
 export async function tambahAnak(
   db: DB, u: SessionUser,
-  p: { nama: string; kelasId?: number | null; levelId?: number | null; tglLahir?: string | null; hp?: string | null; namaOrtu?: string | null },
+  p: { nama: string; kelasId?: number | null; levelId?: number | null; levelIds?: number[]; tglLahir?: string | null; hp?: string | null; namaOrtu?: string | null },
 ) {
   butuhPeran(u, "admin", "tutor");
   const nama = normalNama(p.nama);
@@ -848,6 +930,7 @@ export async function tambahAnak(
     cabangId: u.cabangId, nama, tglLahir: p.tglLahir || null, ortuId: akun.id, levelId,
   }).returning({ id: murid.id });
   if (p.kelasId) await db.insert(kelasMurid).values({ kelasId: p.kelasId, muridId: row.id });
+  for (const lid of [levelId, ...(p.levelIds ?? [])]) if (lid) await aturLevelAnak(db, u.cabangId, row.id, lid);
   await audit(db, u, "tambah_anak", "murid", row.id);
   return row.id;
 }
@@ -929,8 +1012,9 @@ export async function notifikasi(db: DB, u: SessionUser): Promise<Notif[]> {
 // ---------- Rekap (guru: kelasnya; admin: semua + SPP) ----------
 
 export type BarisRekap = {
-  muridId: number; murid: string; kelas: string; level: string | null;
-  modulSelesai: number; modulTotal: number; rataNilai: number | null; jumlahTes: number;
+  muridId: number; murid: string; kelas: string;
+  mapel: { mapel: string; level: string; selesai: number; total: number }[];
+  rataNilai: number | null; jumlahTes: number;
   hadir: number; izin: number; sakit: number; alfa: number; persenHadir: number | null;
   spp?: "belum" | "menunggu" | "lunas" | null;
 };
@@ -949,12 +1033,12 @@ export async function rekap(db: DB, u: SessionUser, p: { bulan: string; kelasId?
   if (p.kelasId && !kelasDipilih.length) throw new AccessError("Kelas tidak ditemukan.");
   const ids = kelasDipilih.map((k) => k.id);
   if (!ids.length) return { baris: [] as BarisRekap[], kelas: kelasBoleh, spp: null };
-  const anggota = await db.select({ muridId: murid.id, murid: murid.nama, kelasId: kelasMurid.kelasId, levelId: murid.levelId })
+  const anggota = await db.select({ muridId: murid.id, murid: murid.nama, kelasId: kelasMurid.kelasId })
     .from(kelasMurid).innerJoin(murid, eq(murid.id, kelasMurid.muridId))
     .where(and(inArray(kelasMurid.kelasId, ids), eq(murid.aktif, true))).orderBy(asc(murid.nama));
   const muridIds = [...new Set(anggota.map((a) => a.muridId))];
   const awal = `${p.bulan}-01`, akhir = awalBulanBerikut(p.bulan);
-  const [lv, mods, selesai, nilai, abs, tg] = muridIds.length ? await Promise.all([
+  const [lv, mods, selesai, nilai, abs, tg, lvAnak] = muridIds.length ? await Promise.all([
     daftarLevel(db, u),
     db.select().from(modul).where(eq(modul.cabangId, u.cabangId)),
     db.select({ muridId: kemajuanModul.muridId, modulId: kemajuanModul.modulId }).from(kemajuanModul).where(inArray(kemajuanModul.muridId, muridIds)),
@@ -966,19 +1050,22 @@ export async function rekap(db: DB, u: SessionUser, p: { bulan: string; kelasId?
       ? db.select({ muridId: tagihan.muridId, status: tagihan.status, jumlah: tagihan.jumlah }).from(tagihan)
         .where(and(eq(tagihan.cabangId, u.cabangId), eq(tagihan.periode, p.bulan)))
       : Promise.resolve([] as { muridId: number; status: "belum" | "menunggu" | "lunas"; jumlah: number }[]),
-  ]) : [[], [], [], [], [], []];
+    levelAnak(db, muridIds),
+  ]) : [[], [], [], [], [], [], []];
   const namaKelas = new Map(kelasBoleh.map((k) => [k.id, k.nama]));
   const namaLevel = new Map(lv.map((l) => [l.id, l.nama]));
   const baris: BarisRekap[] = anggota.map((a) => {
-    const modLv = mods.filter((m) => m.levelId === a.levelId);
     const sel = new Set(selesai.filter((x) => x.muridId === a.muridId).map((x) => x.modulId));
+    const mapelAnak = lvAnak.filter((x) => x.muridId === a.muridId).map((x) => {
+      const modLv = mods.filter((m) => m.levelId === x.levelId);
+      return { mapel: x.mapel, level: namaLevel.get(x.levelId) ?? "", selesai: modLv.filter((m) => sel.has(m.id)).length, total: modLv.length };
+    }).sort((p1, p2) => urutMapel(p1.mapel) - urutMapel(p2.mapel));
     const nl = nilai.filter((x) => x.muridId === a.muridId).map((x) => x.nilai);
     const ab = abs.filter((x) => x.muridId === a.muridId && x.kelasId === a.kelasId);
     const n = (s: string) => ab.filter((x) => x.status === s).length;
     const hadir = n("hadir"), alfa = n("alfa");
     return {
-      muridId: a.muridId, murid: a.murid, kelas: namaKelas.get(a.kelasId) ?? "", level: a.levelId ? namaLevel.get(a.levelId) ?? null : null,
-      modulSelesai: modLv.filter((m) => sel.has(m.id)).length, modulTotal: modLv.length,
+      muridId: a.muridId, murid: a.murid, kelas: namaKelas.get(a.kelasId) ?? "", mapel: mapelAnak,
       rataNilai: nl.length ? Math.round(nl.reduce((x, y) => x + y, 0) / nl.length) : null, jumlahTes: nl.length,
       hadir, izin: n("izin"), sakit: n("sakit"), alfa, persenHadir: hadir + alfa ? Math.round((hadir / (hadir + alfa)) * 100) : null,
       spp: u.role === "admin" ? (tg.find((t) => t.muridId === a.muridId)?.status ?? null) : undefined,

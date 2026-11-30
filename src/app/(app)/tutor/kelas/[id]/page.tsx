@@ -8,6 +8,8 @@ import { getDb } from "@/db";
 import { AccessError, daftarLevel, hariIni, listKelas, muridDiKelas, perkembangan } from "@/lib/data";
 import { requireUser } from "@/lib/session";
 import { Flash, Title, type SP } from "@/components/ui";
+import { Ikon3D } from "@/components/ikon3d";
+import { gayaMapel } from "@/components/mapel";
 
 export default async function KelasPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
   const u = await requireUser("tutor", "admin");
@@ -19,10 +21,7 @@ export default async function KelasPage({ params, searchParams }: { params: Prom
   const murid = kelas ? await muridDiKelas(db, u, kelasId).catch((e) => { if (e instanceof AccessError) return null; throw e; }) : null;
   if (!kelas || !murid) notFound();
   const [detail, semuaLevel] = await Promise.all([Promise.all(murid.map((m) => perkembangan(db, u, m.id))), daftarLevel(db, u)]);
-  const levelBerikut = (id: number | null) => {
-    const i = semuaLevel.findIndex((l) => l.id === id);
-    return i >= 0 ? semuaLevel[i + 1] : undefined;
-  };
+  const mapelSemua = [...new Set(semuaLevel.map((l) => l.mapel))];
   return (
     <>
       <Title back={u.role === "admin" ? "/admin" : "/tutor"} ikon="pensil">{kelas.nama}</Title>
@@ -52,39 +51,72 @@ export default async function KelasPage({ params, searchParams }: { params: Prom
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary-soft text-lg font-black text-primary">{p.murid.nama.charAt(0)}</span>
             <span className="min-w-0 flex-1">
               <span className="block font-black">{p.murid.nama}</span>
-              <span className="block text-xs font-bold text-muted">{p.level?.nama ?? "Tanpa level"} · modul {p.modulSelesai}/{p.modulTotal} · nilai {p.nilai[0]?.nilai ?? "-"}</span>
+              <span className="block text-xs font-bold text-muted">
+                {p.mapel.length ? p.mapel.map((m) => `${m.mapel} ${m.modulSelesai}/${m.modulTotal}`).join(" · ") : "Level belum diatur"}
+              </span>
             </span>
           </summary>
           <div className="mt-4 space-y-3">
           <Link href={`/anak/${p.murid.id}`} className="text-sm font-black text-primary underline">Lihat perkembangan lengkap</Link>
-          {(() => {
-            const s = p.syaratNaik, lanjut = levelBerikut(p.murid.levelId);
-            if (!s || !lanjut) return null;
-            const layak = p.modulTotal > 0 && p.modulSelesai === p.modulTotal && (s.rataNilai ?? 0) >= s.nilaiMin
-              && (p.kehadiranBulanIni ?? 0) >= s.hadirMin;
+          {p.mapel.map((m) => {
+            const g = gayaMapel(m.mapel);
+            const sisa = m.modul.filter((x) => !x.selesai);
             return (
-              <form action={naikLevelAction} className={`flex items-center justify-between gap-2 rounded-2xl p-3 ${layak ? "bg-mint-soft" : "bg-bg"}`}>
-                <input type="hidden" name="kelasId" value={kelasId} /><input type="hidden" name="muridId" value={p.murid.id} /><input type="hidden" name="levelId" value={lanjut.id} />
-                <span className="text-sm font-bold">{layak ? `Layak naik ke ${lanjut.nama}` : "Belum memenuhi syarat naik level"}</span>
-                <Kirim className="btn btn-sm whitespace-nowrap" disabled={!layak}>Naikkan</Kirim>
-              </form>
+              <div key={m.mapel} className={`space-y-2 rounded-2xl p-3 ${g.tile}`}>
+                <div className="flex items-center gap-2">
+                  <Ikon3D n={g.ikon} size={28} />
+                  <span className={`flex-1 font-black ${g.teks}`}>{m.mapel} <span className="text-ink">· {m.level.nama}</span></span>
+                  <span className="text-xs font-black text-muted">{m.modulSelesai}/{m.modulTotal}</span>
+                </div>
+                {sisa.length > 0 ? (
+                  <form action={modulAction} className="flex gap-2">
+                    <input type="hidden" name="kelasId" value={kelasId} /><input type="hidden" name="muridId" value={p.murid.id} />
+                    <select name="modulId" aria-label={`Modul ${m.mapel} yang selesai`} className="input">
+                      {sisa.map((x) => <option key={x.id} value={x.id}>{x.nama}</option>)}
+                    </select>
+                    <Kirim className="btn btn-sm !min-h-[54px] whitespace-nowrap">Selesai</Kirim>
+                  </form>
+                ) : <p className="text-sm font-bold">Semua modul level ini selesai.</p>}
+                {m.levelBerikut && (
+                  <form action={naikLevelAction} className="flex items-center justify-between gap-2">
+                    <input type="hidden" name="kelasId" value={kelasId} /><input type="hidden" name="muridId" value={p.murid.id} /><input type="hidden" name="levelId" value={m.levelBerikut.id} />
+                    <span className="text-xs font-bold">{m.layakNaik ? `Layak naik ke ${m.levelBerikut.nama}` : `Naik ke ${m.levelBerikut.nama} bila syarat terpenuhi`}</span>
+                    <Kirim className="btn btn-sm whitespace-nowrap" disabled={!m.layakNaik}>Naikkan</Kirim>
+                  </form>
+                )}
+              </div>
             );
-          })()}
-          <form action={nilaiAction} className="flex gap-2">
+          })}
+          <form action={nilaiAction} className="space-y-2 rounded-2xl bg-bg p-3">
             <input type="hidden" name="kelasId" value={kelasId} /><input type="hidden" name="muridId" value={p.murid.id} />
-            <input name="judul" placeholder="Judul tes" aria-label="Judul tes" className="input" />
-            <input name="nilai" type="number" min={0} max={100} required placeholder="Nilai" aria-label="Nilai 0 sampai 100" className="input !w-24 text-center" />
-            <Kirim className="btn !px-4">Simpan</Kirim>
+            <div className="flex gap-2">
+              {p.mapel.length > 1 && (
+                <select name="levelId" aria-label="Mata pelajaran" className="input !w-32">
+                  {p.mapel.map((m) => <option key={m.level.id} value={m.level.id}>{m.mapel}</option>)}
+                </select>
+              )}
+              <input name="judul" placeholder="Judul tes" aria-label="Judul tes" className="input" />
+            </div>
+            <div className="flex gap-2">
+              <input name="nilai" type="number" min={0} max={100} required placeholder="Nilai 0-100" aria-label="Nilai 0 sampai 100" className="input text-center" />
+              <Kirim className="btn !px-5">Simpan nilai</Kirim>
+            </div>
           </form>
-          {p.modul.some((m) => !m.selesai) && (
-            <form action={modulAction} className="flex gap-2">
+          <details className="rounded-2xl bg-bg p-3">
+            <summary className="cursor-pointer text-sm font-black text-primary">Atur level (murid baru / pindah level)</summary>
+            <form action={naikLevelAction} className="mt-2 flex gap-2">
               <input type="hidden" name="kelasId" value={kelasId} /><input type="hidden" name="muridId" value={p.murid.id} />
-              <select name="modulId" aria-label="Modul selesai" className="input">
-                {p.modul.filter((m) => !m.selesai).map((m) => <option key={m.id} value={m.id}>{m.nama}</option>)}
+              <select name="levelId" aria-label="Pilih level" className="input" required defaultValue="">
+                <option value="" disabled>Pilih level</option>
+                {mapelSemua.map((mp) => (
+                  <optgroup key={mp} label={mp}>
+                    {semuaLevel.filter((l) => l.mapel === mp).map((l) => <option key={l.id} value={l.id}>{l.nama}</option>)}
+                  </optgroup>
+                ))}
               </select>
-              <Kirim className="btn btn-soft !px-4 whitespace-nowrap">Tandai selesai</Kirim>
+              <Kirim className="btn btn-sm btn-soft !min-h-[54px] whitespace-nowrap">Simpan</Kirim>
             </form>
-          )}
+          </details>
           <form action={catatanAction} className="space-y-2">
             <input type="hidden" name="kelasId" value={kelasId} /><input type="hidden" name="muridId" value={p.murid.id} />
             <textarea name="isi" rows={2} required placeholder="Catatan untuk orang tua" aria-label="Catatan" className="input" />

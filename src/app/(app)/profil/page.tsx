@@ -28,6 +28,7 @@ const MENU_ADMIN: Menu[] = [
   { href: "/activity", t: "Activity Time", d: "Kegiatan harian dan acara", i: "palet" },
   { href: "/galeri", t: "Galeri", d: "Foto kegiatan untuk orang tua", i: "kamera" },
   { href: "/panduan", t: "Panduan", d: "Cara pakai aplikasi", i: "buku" },
+  { href: "/tentang", t: "Tentang kami", d: "Visi & misi bimbel", i: "matahari" },
 ];
 const MENU_TUTOR: Menu[] = [
   { href: "/tutor", t: "Kelas saya", d: "Isi absen, nilai, modul, catatan", i: "sekolah" },
@@ -36,6 +37,7 @@ const MENU_TUTOR: Menu[] = [
   { href: "/pengumuman", t: "Pengumuman", d: "Kirim info ke kelas", i: "toa" },
   { href: "/activity", t: "Activity Time", d: "Kegiatan kelas", i: "palet" },
   { href: "/galeri", t: "Galeri", d: "Unggah foto kegiatan", i: "kamera" },
+  { href: "/tentang", t: "Tentang kami", d: "Visi & misi bimbel", i: "matahari" },
   { href: "/panduan", t: "Panduan", d: "Cara pakai aplikasi", i: "buku" },
 ];
 
@@ -43,7 +45,10 @@ export default async function Profil() {
   const u = await requireUser();
   const db = getDb();
   const [anak, cab] = await Promise.all([u.role === "ortu" ? listMurid(db, u) : [], infoCabang(db, u)]);
-  const menu = u.role === "admin" ? MENU_ADMIN : u.role === "tutor" ? MENU_TUTOR : [];
+  const menu = u.role === "admin" ? MENU_ADMIN : u.role === "tutor" ? MENU_TUTOR : [
+    { href: "/panduan", t: "Panduan", d: "Cara pakai aplikasi", i: "buku" as const },
+    { href: "/tentang", t: "Tentang kami", d: "Visi & misi bimbel", i: "matahari" as const },
+  ];
   const waAdmin = cab?.whatsapp ? `https://wa.me/${cab.whatsapp.replace(/^0/, "62")}` : null;
   return (
     <>

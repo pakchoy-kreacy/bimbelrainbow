@@ -21,6 +21,10 @@ export const cabang = pgTable("cabang", {
   whatsapp: text("whatsapp"),
   /** Kunci berkas gambar QRIS di penyimpanan (bukan URL publik). */
   qrisUrl: text("qris_url"),
+  /** Rekening transfer SPP (diisi admin di Pengaturan). */
+  bankNama: text("bank_nama"),
+  bankNorek: text("bank_norek"),
+  bankAtasNama: text("bank_atas_nama"),
   /** PIN cadangan pemilik untuk masuk "mode cek" ke akun ortu/guru; null = 67890. */
   pinCadanganHash: text("pin_cadangan_hash"),
   ...stamps,
@@ -51,6 +55,8 @@ export const users = pgTable("users", {
 export const levels = pgTable("levels", {
   id: serial("id").primaryKey(),
   cabangId: integer("cabang_id").notNull().references(() => cabang.id),
+  /** Mata pelajaran: Baca, Tulis, Hitung (atau lainnya). Setiap mapel punya urutan level sendiri. */
+  mapel: text("mapel").default("Umum").notNull(),
   nama: text("nama").notNull(),
   urutan: integer("urutan").notNull(),
   nilaiMin: integer("nilai_min").default(75).notNull(),
@@ -247,3 +253,12 @@ export const pushLangganan = pgTable("push_langganan", {
   auth: text("auth").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
+
+/** Level anak per mata pelajaran (satu level aktif untuk tiap mapel). */
+export const muridLevel = pgTable("murid_level", {
+  id: serial("id").primaryKey(),
+  muridId: integer("murid_id").notNull().references(() => murid.id, { onDelete: "cascade" }),
+  mapel: text("mapel").notNull(),
+  levelId: integer("level_id").notNull().references(() => levels.id),
+  ...stamps,
+}, (t) => [unique().on(t.muridId, t.mapel)]);

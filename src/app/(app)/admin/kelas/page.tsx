@@ -1,8 +1,10 @@
 import { Kirim } from "@/components/kirim";
 import {
   anggotaKelasAction, buatJadwalAction, buatKelasAction, buatLevelAction, buatModulAction,
-  hapusJadwalAction, hapusModulAction, syaratLevelAction, ubahKelasAction,
+  hapusJadwalAction, hapusModulAction, pasangKurikulumAction, syaratLevelAction, ubahKelasAction,
 } from "@/app/actions";
+import { Ikon3D } from "@/components/ikon3d";
+import { gayaMapel } from "@/components/mapel";
 import { getDb } from "@/db";
 import { listMurid, strukturBelajar } from "@/lib/data";
 import { requireUser } from "@/lib/session";
@@ -21,9 +23,20 @@ export default async function KelasAdmin({ searchParams }: { searchParams: SP })
 
       <section className="space-y-3">
         <h2 className="text-xl font-black">Level & modul</h2>
+        <form action={pasangKurikulumAction} className="card flex items-center gap-3 p-4">
+          <Ikon3D n="buku" size={44} />
+          <div className="flex-1">
+            <p className="font-black">Kurikulum Bimba Baca, Tulis, Hitung</p>
+            <p className="text-sm font-semibold text-muted">Isi otomatis semua level & modul dari catatan bimbel. Level yang sudah ada tidak diubah.</p>
+          </div>
+          <Kirim className="btn btn-sun btn-sm shrink-0">Pasang</Kirim>
+        </form>
         <p className="text-sm font-semibold text-muted">Murid layak naik level bila semua modul selesai, rata-rata nilai dan kehadiran memenuhi syarat.</p>
         {s.level.length === 0 && <p className="card p-4 font-semibold text-muted">Belum ada level. Tambahkan level pertama di bawah.</p>}
-        {s.level.map((l) => (
+        {[...new Set(s.level.map((l) => l.mapel))].map((mp) => (
+          <div key={mp} className="space-y-2">
+            <h3 className={`flex items-center gap-2 pt-1 font-black ${gayaMapel(mp).teks}`}><Ikon3D n={gayaMapel(mp).ikon} size={26} />{mp}</h3>
+        {s.level.filter((l) => l.mapel === mp).map((l) => (
           <details key={l.id} className="card p-4">
             <summary className="cursor-pointer"><div><div className="font-black">{l.nama}</div><div className="text-sm font-semibold text-muted">{l.modul.length} modul · nilai ≥ {l.nilaiMin} · hadir ≥ {l.hadirMin}%</div></div></summary>
             <div className="mt-4 space-y-4">
@@ -50,8 +63,13 @@ export default async function KelasAdmin({ searchParams }: { searchParams: SP })
             </div>
           </details>
         ))}
+          </div>
+        ))}
         <form action={buatLevelAction} className="card grid grid-cols-2 gap-2 p-4">
-          <div className="col-span-2"><label className="label" htmlFor="lvNama">Level baru</label><input id="lvNama" name="nama" required className="input" placeholder="Nama level" /></div>
+          <div className="col-span-2"><label className="label" htmlFor="lvNama">Level baru</label><input id="lvNama" name="nama" required className="input" placeholder="Mis. Baca Lv 4" /></div>
+          <div className="col-span-2"><label className="label text-sm" htmlFor="lvMapel">Mata pelajaran</label>
+            <input id="lvMapel" name="mapel" list="daftarMapel" required defaultValue="Baca" className="input" />
+            <datalist id="daftarMapel"><option value="Baca" /><option value="Tulis" /><option value="Hitung" /></datalist></div>
           <div><label className="label text-sm" htmlFor="lvN">Nilai min</label><input id="lvN" name="nilaiMin" type="number" min={0} max={100} defaultValue={75} className="input" /></div>
           <div><label className="label text-sm" htmlFor="lvH">Hadir min %</label><input id="lvH" name="hadirMin" type="number" min={0} max={100} defaultValue={80} className="input" /></div>
           <Kirim className="btn col-span-2">Tambah level</Kirim>

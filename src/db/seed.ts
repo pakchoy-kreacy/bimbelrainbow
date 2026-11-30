@@ -1,6 +1,6 @@
 import type { DB } from "./index";
 import {
-  absensi, cabang, jadwal, kelas, kelasMurid, kemajuanModul, levels, modul, murid, tagihan, tesNilai, users,
+  muridLevel, absensi, cabang, jadwal, kelas, kelasMurid, kemajuanModul, levels, modul, murid, tagihan, tesNilai, users,
 } from "./schema";
 import { hashPin } from "@/lib/auth-core";
 
@@ -31,9 +31,9 @@ export async function seed(db: DB) {
   ).returning();
 
   const lv = await db.insert(levels).values([
-    { cabangId, nama: "Level 1 - Pemula", urutan: 1 },
-    { cabangId, nama: "Level 2 - Dasar", urutan: 2 },
-    { cabangId, nama: "Level 3 - Menengah", urutan: 3, nilaiMin: 80 },
+    { cabangId, mapel: "Baca", nama: "Baca Lv 1", urutan: 1 },
+    { cabangId, mapel: "Baca", nama: "Baca Lv 2", urutan: 2 },
+    { cabangId, mapel: "Baca", nama: "Baca Lv 3", urutan: 3, nilaiMin: 80 },
   ]).returning();
 
   const mods = [];
@@ -64,6 +64,7 @@ export async function seed(db: DB) {
   })).returning();
 
   await db.insert(kelasMurid).values(anak.map((m, i) => ({ kelasId: kls[Math.floor(i / 5)].id, muridId: m.id })));
+  await db.insert(muridLevel).values(anak.map((m) => ({ muridId: m.id, mapel: "Baca", levelId: m.levelId! })));
 
   const tgl = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Jakarta" });
   for (const [i, m] of anak.entries()) {

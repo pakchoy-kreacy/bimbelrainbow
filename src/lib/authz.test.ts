@@ -176,10 +176,54 @@ describe("perkembangan anak", () => {
     const admin = sess(s.admin);
     const anak = s.murid[3];
     const p = await d.perkembangan(db, admin, anak.id);
-    expect(p.modulTotal).toBe(4);
-    expect(p.modulSelesai).toBe(3);
-    expect(p.syaratNaik?.nilaiMin).toBe(75);
+    expect(p.mapel).toHaveLength(1);
+    expect(p.mapel[0].mapel).toBe("Baca");
+    expect(p.mapel[0].modulTotal).toBe(4);
+    expect(p.mapel[0].modulSelesai).toBe(3);
+    expect(p.mapel[0].level.nilaiMin).toBe(75);
+    expect(p.mapel[0].levelBerikut?.nama).toBe("Baca Lv 2");
     expect(p.nilai.length).toBeGreaterThan(0);
+  });
+});
+
+describe("kurikulum Baca, Tulis, Hitung", () => {
+  it("pasang kurikulum Bimba sekali (tidak dobel), anak punya level per mapel, modul & nilai per mapel", async () => {
+    const admin = sess(s.admin);
+    const r = await d.pasangKurikulum(db, admin);
+    expect(r.nLevel).toBe(6); // Baca Lv 1-3 sudah ada di data demo, jadi dilewati
+    expect(r.nModul).toBeGreaterThan(55);
+    expect((await d.pasangKurikulum(db, admin)).nLevel).toBe(0);
+    await expect(d.pasangKurikulum(db, sess(s.tutors[0]))).rejects.toThrow(d.AccessError);
+    const lv = await d.daftarLevel(db, admin);
+    const tulis = lv.find((l) => l.nama === "Tulis Lv 1")!;
+    const hitung = lv.find((l) => l.nama === "Hitung Lv 1")!;
+    expect(tulis.mapel).toBe("Tulis");
+    const guru = sess(s.tutors[0]);
+    const anak = s.murid[0]; // Aisyah, kelas guru 0, Baca Lv 1 dari seed
+    await d.naikLevel(db, guru, anak.id, tulis.id);
+    await d.naikLevel(db, guru, anak.id, hitung.id);
+    let p = await d.perkembangan(db, guru, anak.id);
+    expect(p.mapel.map((m) => m.mapel)).toEqual(["Baca", "Tulis", "Hitung"]);
+    expect(p.mapel[1].modulTotal).toBe(14);
+    // tandai modul Tulis selesai; modul Hitung Lv 2 (bukan level anak) ditolak
+    await d.tandaiModulSelesai(db, guru, anak.id, p.mapel[1].modul[0].id);
+    const hitung2 = lv.find((l) => l.nama === "Hitung Lv 2")!;
+    const modHitung2 = (await d.strukturBelajar(db, admin)).level.find((l) => l.id === hitung2.id)!.modul[0];
+    await expect(d.tandaiModulSelesai(db, guru, anak.id, modHitung2.id)).rejects.toThrow(d.RuleError);
+    // nilai per mapel
+    await d.simpanNilai(db, guru, { muridId: anak.id, judul: "Tes tulis", tanggal: "2026-11-20", nilai: 90, levelId: tulis.id });
+    await expect(d.simpanNilai(db, guru, { muridId: anak.id, judul: "x", tanggal: "2026-11-20", nilai: 90, levelId: hitung2.id })).rejects.toThrow(d.RuleError);
+    p = await d.perkembangan(db, guru, anak.id);
+    expect(p.mapel[1].modulSelesai).toBe(1);
+    expect(p.mapel[1].rataNilai).toBe(90);
+    // naik level Hitung: level Baca & Tulis tidak berubah
+    await d.naikLevel(db, guru, anak.id, hitung2.id);
+    p = await d.perkembangan(db, guru, anak.id);
+    expect(p.mapel.find((m) => m.mapel === "Hitung")?.level.nama).toBe("Hitung Lv 2");
+    expect(p.mapel.find((m) => m.mapel === "Baca")?.level.nama).toBe("Baca Lv 1");
+    // rekap memuat per mapel
+    const rk = await d.rekap(db, guru, { bulan: "2026-11" });
+    expect(rk.baris.find((b) => b.muridId === anak.id)?.mapel.map((m) => m.mapel)).toEqual(["Baca", "Tulis", "Hitung"]);
   });
 });
 
@@ -329,8 +373,8 @@ describe("admin: level, modul, kelas, jadwal", () => {
     const anakBaru = await d.buatMurid(db, admin, { nama: "Putri Baru", ortuId: ortu.id });
     await d.masukkanKeKelas(db, admin, k, anakBaru);
     const p = await d.perkembangan(db, ortu, anakBaru);
-    expect(p.level?.nama).toBe("Calistung A"); // level ikut kelas
-    expect(p.modulTotal).toBe(2);
+    expect(p.mapel[0]?.level.nama).toBe("Calistung A"); // level ikut kelas
+    expect(p.mapel[0]?.modulTotal).toBe(2);
     expect((await d.jadwalMurid(db, ortu, anakBaru)).map((x) => x.jamMulai)).toEqual(["15:00"]);
     expect(anakId).toBeTruthy();
 
