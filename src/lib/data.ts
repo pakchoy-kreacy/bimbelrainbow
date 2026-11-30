@@ -494,7 +494,19 @@ export async function dasbor(db: DB, u: SessionUser) {
     .where(and(eq(tagihan.cabangId, cab), eq(tagihan.status, "belum"), lte(tagihan.jatuhTempo, hariIni())));
   const [{ n: murids }] = await db.select({ n: sql<number>`count(*)::int` }).from(murid)
     .where(and(eq(murid.cabangId, cab), eq(murid.aktif, true)));
-  return { izinMenunggu: izin, buktiMenunggu: bukti, tunggakan, jumlahMurid: murids };
+  const hitung = async (t: typeof users | typeof levels | typeof kelas | typeof tagihan | typeof modul, extra?: SQL) => {
+    const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(t).where(and(eq(t.cabangId, cab), extra));
+    return n;
+  };
+  const persiapan = {
+    guru: await hitung(users, eq(users.role, "tutor")),
+    level: await hitung(levels),
+    modul: await hitung(modul),
+    kelas: await hitung(kelas),
+    jadwal: (await db.select({ id: jadwal.id }).from(jadwal).where(eq(jadwal.cabangId, cab)).limit(1)).length,
+    tagihan: await hitung(tagihan),
+  };
+  return { izinMenunggu: izin, buktiMenunggu: bukti, tunggakan, jumlahMurid: murids, persiapan };
 }
 
 // ---------- Admin: murid & impor ----------

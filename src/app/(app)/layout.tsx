@@ -18,9 +18,9 @@ const NAV: Record<string, NavItem[]> = {
   ],
   admin: [
     { href: "/admin", label: "Dasbor", icon: "grafik" },
-    { href: "/admin/tagihan", label: "SPP", icon: "kartu" },
+    { href: "/admin/kelas", label: "Kelas", icon: "kelas" },
     { href: "/admin/murid", label: "Murid", icon: "anak" },
-    { href: "/admin/akun", label: "Akun", icon: "kunci" },
+    { href: "/admin/tagihan", label: "SPP", icon: "kartu" },
     { href: "/profil", label: "Lainnya", icon: "lainnya" },
   ],
 };

@@ -92,3 +92,10 @@ export async function gantiPinSendiri(db: DB, userId: number, pinLama: string, p
   await db.update(users).set({ pinHash: await hashPin(pinBaru), wajibGantiPin: false, updatedAt: new Date() })
     .where(eq(users.id, userId));
 }
+
+/** Nama guru/admin aktif untuk pilihan di halaman login (bukan data anak). */
+export async function namaStafLogin(db: DB) {
+  const rows = await db.select({ nama: users.nama, role: users.role }).from(users)
+    .where(and(inArray(users.role, ["tutor", "admin"]), eq(users.aktif, true)));
+  return rows.sort((a, b) => (a.role === b.role ? a.nama.localeCompare(b.nama) : a.role === "admin" ? -1 : 1));
+}

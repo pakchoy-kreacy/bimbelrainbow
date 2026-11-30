@@ -5,6 +5,8 @@ import { loginAction } from "@/app/actions";
 import { Flash } from "@/components/ui";
 import { InstallButton } from "@/components/install-button";
 import { getUser, homeFor } from "@/lib/session";
+import { getDb } from "@/db";
+import { namaStafLogin } from "@/lib/auth-core";
 
 type SP = Promise<{ err?: string; msg?: string; peran?: string }>;
 
@@ -13,6 +15,7 @@ export default async function Login({ searchParams }: { searchParams: SP }) {
   if (u) redirect(homeFor(u.role));
   const sp = await searchParams;
   const staf = sp.peran === "staf";
+  const daftarStaf = staf ? await namaStafLogin(getDb()) : [];
   return (
     <main className="mx-auto min-h-dvh max-w-md pb-10">
       <div className="relative">
@@ -39,9 +42,18 @@ export default async function Login({ searchParams }: { searchParams: SP }) {
         <form action={loginAction} className="card space-y-4 p-5">
           <input type="hidden" name="peran" value={staf ? "staf" : "ortu"} />
           <div>
-            <label className="label" htmlFor="nama">{staf ? "Nama" : "Nama anak"}</label>
-            <input id="nama" name="nama" required autoComplete="username" className="input"
-              placeholder={staf ? "Nama Anda" : "Nama panggilan di bimbel"} />
+            <label className="label" htmlFor="nama">{staf ? "Pilih nama Anda" : "Nama anak"}</label>
+            {staf ? (
+              <select id="nama" name="nama" required defaultValue="" className="input font-bold">
+                <option value="" disabled>Pilih nama</option>
+                {daftarStaf.map((x) => (
+                  <option key={x.nama} value={x.nama}>{x.nama}{x.role === "admin" ? " (Admin)" : ""}</option>
+                ))}
+              </select>
+            ) : (
+              <input id="nama" name="nama" required autoComplete="username" autoCapitalize="words" className="input"
+                placeholder="Nama panggilan di bimbel" />
+            )}
           </div>
           <div>
             <label className="label" htmlFor="pin">PIN</label>

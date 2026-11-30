@@ -73,3 +73,12 @@ select.input { appearance: auto; }
 .label { display: block; font-weight: 800; margin-bottom: .35rem; }
 .pin { letter-spacing: .5em; font-size: 1.4rem; font-weight: 800; text-align: center; }
 .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+/* Lipatan (details) dengan panah sendiri yang berputar saat dibuka. */
+summary { list-style: none; display: flex; align-items: center; gap: .5rem; }
+summary::-webkit-details-marker { display: none; }
+summary::after {
+  content: ""; margin-left: auto; flex: none; width: .6rem; height: .6rem;
+  border-right: 3px solid var(--primary); border-bottom: 3px solid var(--primary);
+  transform: rotate(45deg) translateY(-2px); transition: transform .15s ease;
+}
+details[open] > summary::after { transform: rotate(-135deg) translateY(-2px); }

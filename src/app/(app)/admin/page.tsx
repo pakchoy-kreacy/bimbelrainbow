@@ -2,36 +2,85 @@ import Link from "next/link";
 import { getDb } from "@/db";
 import { dasbor, listKelas } from "@/lib/data";
 import { requireUser } from "@/lib/session";
-import { Flash, Title, type SP } from "@/components/ui";
+import { Flash, type SP } from "@/components/ui";
+import { Ikon, type NamaIkon } from "@/components/icons";
 
 export default async function Admin({ searchParams }: { searchParams: SP }) {
   const u = await requireUser("admin");
   const sp = await searchParams;
   const db = getDb();
   const [d, kelas] = await Promise.all([dasbor(db, u), listKelas(db, u)]);
-  const kartu = [
-    { t: "Bukti bayar menunggu", n: d.buktiMenunggu, href: "/admin/verifikasi" },
-    { t: "Izin/sakit menunggu", n: d.izinMenunggu, href: "/persetujuan" },
-    { t: "Tagihan lewat jatuh tempo", n: d.tunggakan, href: "/admin/tagihan" },
-    { t: "Murid aktif", n: d.jumlahMurid, href: "/admin/murid" },
+  const p = d.persiapan;
+
+  // Langkah persiapan berurutan untuk cabang yang baru mulai.
+  const langkah = [
+    { t: "Buat akun guru", ok: p.guru > 0, href: "/admin/akun" },
+    { t: "Tambah level & modul", ok: p.level > 0 && p.modul > 0, href: "/admin/kelas" },
+    { t: "Buat kelas & jadwal", ok: p.kelas > 0 && p.jadwal > 0, href: "/admin/kelas" },
+    { t: "Impor murid dari Excel", ok: d.jumlahMurid > 0, href: "/admin/murid" },
+    { t: "Buat tagihan SPP", ok: p.tagihan > 0, href: "/admin/tagihan" },
   ];
+  const selesai = langkah.filter((l) => l.ok).length;
+  const berikut = langkah.find((l) => !l.ok);
+
+  const tugas: { t: string; n: number; href: string; i: NamaIkon }[] = [
+    { t: "Bukti bayar perlu dicek", n: d.buktiMenunggu, href: "/admin/verifikasi", i: "bayar" },
+    { t: "Izin/sakit menunggu", n: d.izinMenunggu, href: "/persetujuan", i: "catatan" },
+    { t: "Tagihan lewat jatuh tempo", n: d.tunggakan, href: "/admin/tagihan", i: "kartu" },
+  ];
+  const adaTugas = tugas.some((x) => x.n > 0);
+
   return (
     <>
-      <Title>Dasbor</Title>
       <Flash err={sp.err} msg={sp.msg} />
-      <div className="grid grid-cols-2 gap-3">
-        {kartu.map((k) => (
-          <Link key={k.t} href={k.href} className="card p-4 text-center">
-            <div className="text-3xl font-extrabold text-primary">{k.n}</div><div className="text-sm font-bold">{k.t}</div>
+      <div>
+        <p className="font-bold text-muted">Halo, {u.nama}</p>
+        <h1 className="text-2xl font-black">{adaTugas ? "Ada yang perlu dicek hari ini" : "Semua beres hari ini"}</h1>
+      </div>
+
+      {berikut && (
+        <section className="card space-y-3 p-5">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-lg font-black">Mulai di sini</h2>
+            <span className="text-sm font-bold text-muted">{selesai} dari {langkah.length} selesai</span>
+          </div>
+          <ol className="space-y-2">
+            {langkah.map((l, i) => (
+              <li key={l.t}>
+                <Link href={l.href} className={`flex items-center gap-3 rounded-2xl px-3 py-3 font-bold ${l === berikut ? "bg-sun-soft" : "bg-bg"}`}>
+                  <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-black ${l.ok ? "bg-mint-soft text-[#146c43]" : l === berikut ? "bg-sun text-ink" : "bg-line text-muted"}`}>
+                    {l.ok ? <Ikon n="centang" className="h-5 w-5" /> : i + 1}
+                  </span>
+                  <span className={l.ok ? "text-muted line-through" : ""}>{l.t}</span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      <section className="space-y-2">
+        {tugas.map((x) => (
+          <Link key={x.t} href={x.href} className="card flex items-center gap-3 p-4">
+            <span className={`grid h-11 w-11 place-items-center rounded-2xl ${x.n ? "bg-pink-soft text-pink" : "bg-bg text-muted"}`}><Ikon n={x.i} /></span>
+            <span className="flex-1 font-bold">{x.t}</span>
+            <span className={`text-2xl font-black ${x.n ? "text-pink" : "text-muted"}`}>{x.n}</span>
           </Link>
         ))}
-      </div>
-      <Link href="/admin/kelas" className="btn w-full">Kelola kelas, level, modul & jadwal</Link>
-      <h2 className="font-black">Kelas</h2>
-      <ul className="space-y-2">
-        {kelas.length === 0 && <li className="card p-4 font-semibold text-muted">Belum ada kelas. Buat lewat tombol di atas atau impor Excel.</li>}
-        {kelas.map((k) => <li key={k.id}><Link href={`/tutor/kelas/${k.id}`} className="card block p-4 font-extrabold">{k.nama}</Link></li>)}
-      </ul>
+      </section>
+
+      <section className="space-y-2">
+        <div className="flex items-baseline justify-between">
+          <h2 className="font-black">Kelas ({kelas.length}) · {d.jumlahMurid} murid aktif</h2>
+          <Link href="/admin/kelas" className="text-sm font-extrabold text-primary">Kelola</Link>
+        </div>
+        {kelas.length === 0 && <p className="card p-4 font-semibold text-muted">Belum ada kelas. Buat di menu Kelas, atau impor Excel di menu Murid.</p>}
+        <ul className="space-y-2">
+          {kelas.map((k) => (
+            <li key={k.id}><Link href={`/tutor/kelas/${k.id}`} className="card flex items-center justify-between p-4 font-extrabold">{k.nama}<span className="text-sm text-primary">Isi absen & nilai</span></Link></li>
+          ))}
+        </ul>
+      </section>
     </>
   );
 }

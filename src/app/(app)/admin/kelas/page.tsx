@@ -24,10 +24,7 @@ export default async function KelasAdmin({ searchParams }: { searchParams: SP })
         {s.level.length === 0 && <p className="card p-4 font-semibold text-muted">Belum ada level. Tambahkan level pertama di bawah.</p>}
         {s.level.map((l) => (
           <details key={l.id} className="card p-4">
-            <summary className="cursor-pointer">
-              <span className="font-black">{l.nama}</span>
-              <span className="ml-2 text-sm font-semibold text-muted">{l.modul.length} modul · nilai ≥ {l.nilaiMin} · hadir ≥ {l.hadirMin}%</span>
-            </summary>
+            <summary className="cursor-pointer"><div><div className="font-black">{l.nama}</div><div className="text-sm font-semibold text-muted">{l.modul.length} modul · nilai ≥ {l.nilaiMin} · hadir ≥ {l.hadirMin}%</div></div></summary>
             <div className="mt-4 space-y-4">
               <ol className="space-y-2">
                 {l.modul.map((m, i) => (
@@ -67,10 +64,7 @@ export default async function KelasAdmin({ searchParams }: { searchParams: SP })
           const bisaMasuk = murid.filter((m) => !k.murid.some((a) => a.muridId === m.id));
           return (
             <details key={k.id} className="card p-4">
-              <summary className="cursor-pointer">
-                <span className="font-black">{k.nama}</span>
-                <span className="ml-2 text-sm font-semibold text-muted">{k.tutor} · {k.levelId ? levelNama.get(k.levelId) : "tanpa level"} · {k.murid.length} murid</span>
-              </summary>
+              <summary className="cursor-pointer"><div><div className="font-black">{k.nama}</div><div className="text-sm font-semibold text-muted">{k.tutor} · {k.levelId ? levelNama.get(k.levelId) : "tanpa level"} · {k.murid.length} murid</div></div></summary>
               <div className="mt-4 space-y-5">
                 <form action={ubahKelasAction} className="grid grid-cols-2 gap-2">
                   <input type="hidden" name="id" value={k.id} />
