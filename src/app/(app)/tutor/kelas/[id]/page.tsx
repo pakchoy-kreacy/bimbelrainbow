@@ -1,0 +1,70 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { absensiAction, catatanAction, modulAction, nilaiAction } from "@/app/actions";
+import { getDb } from "@/db";
+import { AccessError, hariIni, listKelas, muridDiKelas, perkembangan } from "@/lib/data";
+import { requireUser } from "@/lib/session";
+import { Flash, Title, type SP } from "@/components/ui";
+
+export default async function KelasPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
+  const u = await requireUser("tutor", "admin");
+  const { id } = await params;
+  const sp = await searchParams;
+  const db = getDb();
+  const kelasId = Number(id);
+  const kelas = (await listKelas(db, u)).find((k) => k.id === kelasId);
+  const murid = kelas ? await muridDiKelas(db, u, kelasId).catch((e) => { if (e instanceof AccessError) return null; throw e; }) : null;
+  if (!kelas || !murid) notFound();
+  const detail = await Promise.all(murid.map((m) => perkembangan(db, u, m.id)));
+  return (
+    <>
+      <Title back={u.role === "admin" ? "/admin" : "/tutor"}>{kelas.nama}</Title>
+      <Flash err={sp.err} msg={sp.msg} />
+      <form action={absensiAction} className="card space-y-3 p-5">
+        <input type="hidden" name="kelasId" value={kelasId} />
+        <h2 className="font-extrabold">Absensi</h2>
+        <div><label className="label" htmlFor="tanggal">Tanggal</label><input id="tanggal" name="tanggal" type="date" defaultValue={hariIni()} className="input" /></div>
+        <ul className="divide-y divide-black/5">
+          {murid.map((m) => (
+            <li key={m.id} className="flex items-center justify-between gap-2 py-2">
+              <span className="font-bold">{m.nama}</span>
+              <select name={`status_${m.id}`} defaultValue="hadir" className="input !w-32" aria-label={`Status ${m.nama}`}>
+                <option value="hadir">Hadir</option><option value="izin">Izin</option><option value="sakit">Sakit</option><option value="alfa">Alfa</option>
+              </select>
+            </li>
+          ))}
+        </ul>
+        <button className="btn w-full">Simpan absensi</button>
+      </form>
+      {detail.map((p) => (
+        <section key={p.murid.id} className="card space-y-3 p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-extrabold">{p.murid.nama}</h2>
+            <Link href={`/anak/${p.murid.id}`} className="text-sm font-bold text-primary underline">Lihat perkembangan</Link>
+          </div>
+          <p className="text-sm text-muted">{p.level?.nama} · modul {p.modulSelesai}/{p.modulTotal} · nilai terakhir {p.nilai[0]?.nilai ?? "-"}</p>
+          <form action={nilaiAction} className="flex gap-2">
+            <input type="hidden" name="kelasId" value={kelasId} /><input type="hidden" name="muridId" value={p.murid.id} />
+            <input name="judul" placeholder="Judul tes" aria-label="Judul tes" className="input" />
+            <input name="nilai" type="number" min={0} max={100} required placeholder="0-100" aria-label="Nilai" className="input !w-24" />
+            <button className="btn !px-4">Simpan</button>
+          </form>
+          {p.modul.some((m) => !m.selesai) && (
+            <form action={modulAction} className="flex gap-2">
+              <input type="hidden" name="kelasId" value={kelasId} /><input type="hidden" name="muridId" value={p.murid.id} />
+              <select name="modulId" aria-label="Modul selesai" className="input">
+                {p.modul.filter((m) => !m.selesai).map((m) => <option key={m.id} value={m.id}>{m.nama}</option>)}
+              </select>
+              <button className="btn btn-soft !px-4 whitespace-nowrap">Selesai</button>
+            </form>
+          )}
+          <form action={catatanAction} className="space-y-2">
+            <input type="hidden" name="kelasId" value={kelasId} /><input type="hidden" name="muridId" value={p.murid.id} />
+            <textarea name="isi" rows={2} required placeholder="Catatan untuk orang tua" aria-label="Catatan" className="input" />
+            <button className="btn btn-soft w-full">Simpan catatan</button>
+          </form>
+        </section>
+      ))}
+    </>
+  );
+}

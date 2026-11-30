@@ -207,3 +207,16 @@ describe("integritas", () => {
     expect(rows.every((m) => m.cabangId === s.cabangId)).toBe(true);
   });
 });
+
+describe("admin: murid & impor", () => {
+  it("impor CSV membuat akun ortu + murid + keanggotaan kelas, melaporkan baris salah", async () => {
+    const admin = sess(s.admin);
+    const csv = "nama,ortu_nama,ortu_hp,kelas\nRafi,Bu Rafi,081377770001,Kelas Pelangi\nSari,Bu Sari,081377770001,Kelas Bintang\nTono,Pak Tono,081377770002,Kelas Hantu\n,x,y,z";
+    const r = await d.imporMurid(db, admin, csv);
+    expect(r.jumlah).toBe(2);
+    expect(r.akunBaru).toHaveLength(1); // ortu yang sama dipakai ulang
+    expect(r.galat).toHaveLength(2);
+    expect((await d.listMurid(db, sess(s.tutors[0]))).some((m) => m.nama === "Rafi")).toBe(true);
+    await expect(d.imporMurid(db, sess(s.tutors[0]), csv)).rejects.toThrow(d.AccessError);
+  });
+});

@@ -470,3 +470,82 @@ export async function dasbor(db: DB, u: SessionUser) {
     .where(and(eq(murid.cabangId, cab), eq(murid.aktif, true)));
   return { izinMenunggu: izin, buktiMenunggu: bukti, tunggakan, jumlahMurid: murids };
 }
+
+// ---------- Admin: murid & impor ----------
+
+export async function daftarLevel(db: DB, u: SessionUser) {
+  return db.select().from(levels).where(eq(levels.cabangId, u.cabangId)).orderBy(asc(levels.urutan));
+}
+
+export async function buatMurid(
+  db: DB, u: SessionUser,
+  p: { nama: string; tglLahir?: string | null; ortuId: number; kelasId?: number | null; levelId?: number | null },
+) {
+  butuhPeran(u, "admin");
+  if (!p.nama.trim()) throw new RuleError("Nama murid wajib diisi.");
+  const [ortu] = await db.select().from(users).where(and(
+    eq(users.id, p.ortuId), eq(users.cabangId, u.cabangId), eq(users.role, "ortu")));
+  if (!ortu) throw new AccessError("Orang tua tidak ditemukan.");
+  let levelId = p.levelId ?? null;
+  if (p.kelasId) {
+    const [k] = await db.select().from(kelas).where(and(eq(kelas.id, p.kelasId), eq(kelas.cabangId, u.cabangId)));
+    if (!k) throw new AccessError("Kelas tidak ditemukan.");
+    levelId ??= k.levelId;
+  }
+  const [row] = await db.insert(murid).values({
+    cabangId: u.cabangId, nama: p.nama.trim(), tglLahir: p.tglLahir || null, ortuId: ortu.id, levelId,
+  }).returning({ id: murid.id });
+  if (p.kelasId) await db.insert(kelasMurid).values({ kelasId: p.kelasId, muridId: row.id });
+  await audit(db, u, "buat_murid", "murid", row.id);
+  return row.id;
+}
+
+export async function arsipkanMurid(db: DB, u: SessionUser, id: number) {
+  butuhPeran(u, "admin");
+  const m = await getMurid(db, u, id);
+  await db.update(murid).set({ aktif: false, updatedAt: new Date() }).where(eq(murid.id, m.id));
+  await audit(db, u, "arsip_murid", "murid", m.id);
+}
+
+/** Impor CSV: nama,ortu_nama,ortu_hp,kelas  (baris pertama = header). Membuat akun ortu bila belum ada. */
+export async function imporMurid(db: DB, u: SessionUser, csv: string) {
+  butuhPeran(u, "admin");
+  const baris = csv.split(/\r?\n/).map((b) => b.trim()).filter(Boolean);
+  const galat: string[] = [];
+  const akunBaru: { nama: string; hp: string; kode: string }[] = [];
+  let jumlah = 0;
+  const semuaKelas = await db.select().from(kelas).where(eq(kelas.cabangId, u.cabangId));
+  for (const [i, b] of baris.slice(1).entries()) {
+    const [nama, ortuNama, ortuHpRaw, namaKelas] = b.split(",").map((x) => x.trim());
+    const no = i + 2;
+    if (!nama || !ortuNama || !ortuHpRaw) { galat.push(`Baris ${no}: nama, ortu_nama, dan ortu_hp wajib.`); continue; }
+    const hp = normalisasiHp(ortuHpRaw);
+    const k = namaKelas ? semuaKelas.find((x) => x.nama.toLowerCase().startsWith(namaKelas.toLowerCase())) : undefined;
+    if (namaKelas && !k) { galat.push(`Baris ${no}: kelas "${namaKelas}" tidak ditemukan.`); continue; }
+    let [ortu] = await db.select().from(users).where(eq(users.hp, hp));
+    if (ortu && (ortu.cabangId !== u.cabangId || ortu.role !== "ortu")) {
+      galat.push(`Baris ${no}: nomor ${hp} sudah dipakai akun lain.`); continue;
+    }
+    if (!ortu) {
+      const a = await buatAkun(db, u, { role: "ortu", nama: ortuNama, hp });
+      akunBaru.push({ nama: ortuNama, hp, kode: a.kode });
+      [ortu] = await db.select().from(users).where(eq(users.id, a.id));
+    }
+    await buatMurid(db, u, { nama, ortuId: ortu.id, kelasId: k?.id ?? null });
+    jumlah++;
+  }
+  await audit(db, u, "impor_murid", "murid", null, { jumlah, galat: galat.length });
+  return { jumlah, akunBaru, galat };
+}
+
+export async function daftarOrtu(db: DB, u: SessionUser) {
+  butuhPeran(u, "admin");
+  return db.select({ id: users.id, nama: users.nama, hp: users.hp }).from(users)
+    .where(and(eq(users.cabangId, u.cabangId), eq(users.role, "ortu"))).orderBy(asc(users.nama));
+}
+
+export async function infoCabang(db: DB, u: SessionUser) {
+  const { cabang } = await import("@/db/schema");
+  const [c] = await db.select().from(cabang).where(eq(cabang.id, u.cabangId));
+  return c;
+}

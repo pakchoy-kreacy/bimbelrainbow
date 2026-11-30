@@ -1,26 +1,39 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --primary: #1d4ed8;
+  --primary-soft: #dbe6ff;
+  --accent: #facc15;
+  --accent-soft: #fff4c2;
+  --pink: #ec4899;
+  --bg: #fffbf2;
+  --ink: #1f2937;
+  --muted: #6b7280;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-primary: var(--primary);
+  --color-primary-soft: var(--primary-soft);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-pink: var(--pink);
+  --color-bg: var(--bg);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: Nunito, ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
 }
+
+.card { background: #fff; border-radius: 1.25rem; box-shadow: 0 1px 3px rgb(0 0 0 / 0.06), 0 4px 14px rgb(29 78 216 / 0.06); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 48px; padding: 0 1.25rem; border-radius: 9999px; font-weight: 700; background: var(--primary); color: #fff; cursor: pointer; }
+.btn-soft { background: var(--primary-soft); color: var(--primary); }
+.btn-warn { background: #fee2e2; color: #b91c1c; }
+.input { width: 100%; min-height: 48px; border-radius: 1rem; border: 2px solid #e5e7eb; background: #fff; padding: 0 1rem; }
+textarea.input { padding: .75rem 1rem; }
+.input:focus { outline: none; border-color: var(--primary); }
+.label { display: block; font-weight: 700; margin-bottom: .25rem; }

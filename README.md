@@ -1,36 +1,41 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Rainbow Kids
 
-## Getting Started
+PWA untuk Bimba Rainbow Kids Griya Bekasi Permai: orang tua memantau perkembangan anak, tutor input data, admin mengelola SPP.
+PRD lengkap ada di Claude Docs (lihat riwayat proyek); prompt awal ada di `PROMPT_BUILD.md`.
 
-First, run the development server:
+Stack: Next.js 16 (App Router), Tailwind 4, Drizzle ORM, Postgres (Neon di produksi, PGlite lokal), login nomor HP + PIN 6 angka (jose + bcryptjs).
+
+## Menjalankan lokal
 
 ```bash
+npm install
+cp .env.example .env.local     # DATABASE_URL boleh kosong -> database lokal PGlite di .data/
+npm run db:migrate
+npm run db:seed                # data demo, PIN semua akun: 123456
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Akun demo: admin `0811000001`, tutor `0812000010`, orang tua `0813000001`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Tes
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm test          # 17 tes aturan akses & alur bisnis (PGlite in-memory)
+npm run typecheck
+```
 
-## Learn More
+## Produksi (Neon + Vercel)
 
-To learn more about Next.js, take a look at the following resources:
+1. Buat project Neon, isi `DATABASE_URL` (pooled connection string) dan `SESSION_SECRET` (`openssl rand -base64 32`) di env Vercel.
+2. Jalankan `DATABASE_URL=... npm run db:migrate` sekali. Jangan jalankan `db:seed` di data asli.
+3. Ganti `public/qris.svg` dengan gambar QRIS bimbel (atau isi `cabang.qris_url`), dan ganti logo di `public/brand/` bila perlu.
+4. **Penyimpanan bukti bayar:** saat ini file disimpan di folder `storage/` (cocok untuk server sendiri/VPS). Di Vercel disk bersifat sementara, jadi sebelum produksi di Vercel ganti ke Cloudflare R2 / Vercel Blob (satu tempat: `buktiAction` di `src/app/actions.ts` dan route `src/app/api/bukti`).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Keamanan akses data
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Tidak memakai RLS. Semua akses lewat `src/lib/data.ts`, yang membatasi query per cabang, per peran, dan per relasi
+(ortu -> anak sendiri, tutor -> murid di kelasnya). `src/lib/authz.test.ts` membuktikan batas-batas ini.
 
-## Deploy on Vercel
+## Belum dibuat (rilis 2/3 di PRD)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Notifikasi push, antrean input tutor saat offline, usulan naik level otomatis, galeri, Activity Time, laporan PDF, QRIS dinamis.

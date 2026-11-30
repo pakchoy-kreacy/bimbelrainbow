@@ -1,0 +1,49 @@
+import { ajukanIzinAction } from "@/app/actions";
+import { getDb } from "@/db";
+import { hariIni, listIzin, listKelas, listMurid, jadwalMurid } from "@/lib/data";
+import { requireUser } from "@/lib/session";
+import { Flash, Pilih, Title, tglIndo, type SP } from "@/components/ui";
+
+const STATUS = { menunggu: "Menunggu", disetujui: "Disetujui", ditolak: "Ditolak" } as const;
+const WARNA = { menunggu: "bg-amber-100 text-amber-800", disetujui: "bg-green-100 text-green-800", ditolak: "bg-red-100 text-red-700" } as const;
+
+export default async function Izin({ searchParams }: { searchParams: SP }) {
+  const u = await requireUser("ortu");
+  const sp = await searchParams;
+  const db = getDb();
+  const anak = await listMurid(db, u);
+  const aktif = anak.find((a) => a.id === Number(sp.anak)) ?? anak[0];
+  const kelasIds = new Set((aktif ? await jadwalMurid(db, u, aktif.id) : []).map((j) => j.kelas));
+  const kelas = (await listKelas(db, u)).filter((k) => kelasIds.has(k.nama));
+  const riwayat = (await listIzin(db, u)).filter((r) => r.muridId === aktif?.id);
+  return (
+    <>
+      <Title back="/beranda">Izin / Sakit</Title>
+      <Flash err={sp.err} msg={sp.msg} />
+      <Pilih anak={anak} aktif={aktif?.id ?? 0} base="/izin" />
+      {aktif && (
+        <form action={ajukanIzinAction} className="card space-y-3 p-5">
+          <input type="hidden" name="muridId" value={aktif.id} />
+          <p className="font-bold">Pengajuan untuk {aktif.nama}</p>
+          <div><label className="label" htmlFor="kelasId">Kelas</label>
+            <select id="kelasId" name="kelasId" required className="input">{kelas.map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}</select></div>
+          <div><label className="label" htmlFor="tanggal">Tanggal</label><input id="tanggal" name="tanggal" type="date" defaultValue={hariIni()} required className="input" /></div>
+          <div><label className="label" htmlFor="jenis">Jenis</label>
+            <select id="jenis" name="jenis" className="input"><option value="izin">Izin</option><option value="sakit">Sakit</option></select></div>
+          <div><label className="label" htmlFor="alasan">Alasan</label><textarea id="alasan" name="alasan" required rows={3} className="input" /></div>
+          <button className="btn w-full">Kirim pengajuan</button>
+        </form>
+      )}
+      <h2 className="font-extrabold">Riwayat pengajuan</h2>
+      {riwayat.length === 0 && <p className="text-muted">Belum ada pengajuan.</p>}
+      <ul className="space-y-2">
+        {riwayat.map((r) => (
+          <li key={r.id} className="card flex items-center justify-between p-4">
+            <div><div className="font-bold">{tglIndo(r.tanggal)} · {r.jenis}</div><div className="text-sm text-muted">{r.alasan}</div></div>
+            <span className={`rounded-full px-3 py-1 text-sm font-bold ${WARNA[r.status]}`}>{STATUS[r.status]}</span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}

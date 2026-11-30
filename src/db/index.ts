@@ -3,6 +3,8 @@ import { drizzle as drizzlePglite } from "drizzle-orm/pglite";
 import { drizzle as drizzleNeon } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
 import { PGlite } from "@electric-sql/pglite";
+import { mkdirSync } from "node:fs";
+import path from "node:path";
 
 export type DB = ReturnType<typeof drizzlePglite<typeof schema>>;
 
@@ -15,6 +17,7 @@ export function createDb(opts?: { memory?: boolean }): DB {
     return drizzleNeon(neon(url), { schema }) as unknown as DB;
   }
   const dir = opts?.memory ? undefined : process.env.PGLITE_DIR ?? ".data/pglite";
+  if (dir) mkdirSync(path.dirname(dir), { recursive: true });
   return drizzlePglite(new PGlite(dir), { schema });
 }
 
