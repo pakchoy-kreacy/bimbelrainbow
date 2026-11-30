@@ -1,4 +1,5 @@
 import { putuskanIzinAction } from "@/app/actions";
+import { Kirim } from "@/components/kirim";
 import { getDb } from "@/db";
 import { listIzin } from "@/lib/data";
 import { requireUser } from "@/lib/session";
@@ -10,7 +11,7 @@ export default async function Persetujuan({ searchParams }: { searchParams: SP }
   const menunggu = await listIzin(getDb(), u, "menunggu");
   return (
     <>
-      <Title>Pengajuan izin / sakit</Title>
+      <Title ikon="sakit">Pengajuan izin / sakit</Title>
       <Flash err={sp.err} msg={sp.msg} />
       {u.role === "admin" && <p className="text-sm text-muted">Admin dapat memutuskan setelah 24 jam tanpa respons tutor.</p>}
       {menunggu.length === 0 && <p className="card p-4 text-muted">Tidak ada pengajuan yang menunggu.</p>}
@@ -22,8 +23,8 @@ export default async function Persetujuan({ searchParams }: { searchParams: SP }
             <p>{r.alasan}</p>
             <form action={putuskanIzinAction} className="flex gap-2">
               <input type="hidden" name="id" value={r.id} />
-              <button name="keputusan" value="setuju" className="btn flex-1">Setujui</button>
-              <button name="keputusan" value="tolak" className="btn btn-warn flex-1">Tolak</button>
+              <Kirim name="keputusan" value="setuju" className="btn flex-1">Setujui</Kirim>
+              <Kirim name="keputusan" value="tolak" className="btn btn-warn flex-1">Tolak</Kirim>
             </form>
           </li>
         ))}

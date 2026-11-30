@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getDb } from "@/db";
 import { jadwalMurid, listMurid } from "@/lib/data";
-import { requireUser } from "@/lib/session";
+import { pilihAnak, requireUser } from "@/lib/session";
 import { HARI, Pilih, Title, type SP } from "@/components/ui";
 
 export default async function Jadwal({ searchParams }: { searchParams: SP }) {
@@ -9,11 +9,11 @@ export default async function Jadwal({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const db = getDb();
   const anak = await listMurid(db, u);
-  const aktif = anak.find((a) => a.id === Number(sp.anak)) ?? anak[0];
+  const aktif = await pilihAnak(anak, sp.anak);
   const jadwal = aktif ? await jadwalMurid(db, u, aktif.id) : [];
   return (
     <>
-      <Title back="/beranda">Jadwal Belajar</Title>
+      <Title back="/beranda" ikon="kalender">Jadwal Belajar</Title>
       <Pilih anak={anak} aktif={aktif?.id ?? 0} base="/jadwal" />
       {aktif && <p className="font-bold">{aktif.nama}</p>}
       {jadwal.length === 0 && <p className="card p-4 text-muted">Belum ada jadwal.</p>}

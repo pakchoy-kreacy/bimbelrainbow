@@ -101,3 +101,14 @@ summary::after {
 details[open] > summary::after { transform: rotate(-135deg) translateY(-2px); }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Gerak: konten masuk lembut setiap pindah halaman; tidak berulang. */
+@keyframes naik { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes kilau { from { background-position: -200% 0; } to { background-position: 200% 0; } }
+.masuk > * { animation: naik .32s cubic-bezier(.2,.8,.2,1) both; }
+.masuk > *:nth-child(2) { animation-delay: .04s; }
+.masuk > *:nth-child(3) { animation-delay: .08s; }
+.masuk > *:nth-child(4) { animation-delay: .12s; }
+.masuk > *:nth-child(n+5) { animation-delay: .16s; }
+.kerangka { background: linear-gradient(90deg, #f3ead9 25%, #fbf5ea 50%, #f3ead9 75%); background-size: 200% 100%; animation: kilau 1.2s linear infinite; border-radius: 1.6rem; }
+@media (prefers-reduced-motion: reduce) { .masuk > *, .kerangka { animation: none !important; } }

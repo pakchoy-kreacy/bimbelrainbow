@@ -47,3 +47,6 @@ Notifikasi push, antrean input tutor saat offline, usulan naik level otomatis, g
 Alamat production: https://rainbow-kids-one.vercel.app
 
 Vercel: production branch `main`. Env wajib: `DATABASE_URL` (Neon pooled), `SESSION_SECRET`; `BLOB_READ_WRITE_TOKEN` otomatis dari Vercel Blob.
+
+Ikon 3D: [Microsoft Fluent Emoji](https://github.com/microsoft/fluentui-emoji) (lisensi MIT), disimpan di `public/ikon`.
+Server Vercel di region `sin1` (Singapura, dekat database Neon) lewat `vercel.json`.

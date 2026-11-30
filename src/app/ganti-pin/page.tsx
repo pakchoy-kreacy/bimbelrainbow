@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { Kirim } from "@/components/kirim";
 import { gantiPinAction, keluarAction } from "@/app/actions";
 import { Flash } from "@/components/ui";
 import { requireUser } from "@/lib/session";
@@ -31,9 +32,9 @@ export default async function GantiPin({ searchParams }: { searchParams: SP }) {
           <PinInput id="pinBaru" name="pinBaru" pattern="\d{6}" autoComplete="new-password" /></div>
         <div><label className="label" htmlFor="pinBaru2">Ulangi PIN baru</label>
           <PinInput id="pinBaru2" name="pinBaru2" pattern="\d{6}" autoComplete="new-password" /></div>
-        <button className="btn w-full text-lg">Simpan PIN</button>
+        <Kirim className="btn w-full text-lg">Simpan PIN</Kirim>
       </form>
-      <form action={keluarAction}><button className="btn btn-soft w-full">Keluar</button></form>
+      <form action={keluarAction}><Kirim className="btn btn-soft w-full">Keluar</Kirim></form>
       </div>
     </main>
   );

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Ikon } from "./icons";
+import { Ikon3D, type NamaIkon3D } from "./ikon3d";
 
 export type SP = Promise<{ err?: string; msg?: string; anak?: string }>;
 
@@ -12,13 +13,14 @@ export function Flash({ err, msg }: { err?: string; msg?: string }) {
   );
 }
 
-export function Title({ children, back }: { children: React.ReactNode; back?: string }) {
+export function Title({ children, back, ikon }: { children: React.ReactNode; back?: string; ikon?: NamaIkon3D }) {
   return (
-    <div className="card flex items-center gap-3 p-3 pr-5">
+    <div className="card flex items-center gap-3 p-3 pr-4">
       {back ? (
-        <Link href={back} aria-label="Kembali" className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary"><Ikon n="kembali" /></Link>
+        <Link href={back} aria-label="Kembali" className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary active:scale-90"><Ikon n="kembali" /></Link>
       ) : <span className="w-1" />}
-      <h1 className="text-xl font-black text-ink">{children}</h1>
+      <h1 className="flex-1 text-xl font-black text-ink">{children}</h1>
+      {ikon && <Ikon3D n={ikon} size={44} className="-my-2 rotate-6" />}
     </div>
   );
 }

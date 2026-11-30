@@ -3,10 +3,10 @@
 import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db";
-import { AuthError, gantiPinSendiri, loginOrtu, loginStaf, type SessionUser } from "@/lib/auth-core";
+import { AuthError, gantiPinSendiri, idAnakDariNama, loginOrtu, loginStaf, type SessionUser } from "@/lib/auth-core";
 import { bacaExcel } from "@/lib/excel";
 import * as d from "@/lib/data";
-import { endSession, homeFor, requireUser, startSession } from "@/lib/session";
+import { endSession, homeFor, ingatAnak, requireUser, startSession } from "@/lib/session";
 import { simpanBukti } from "@/lib/storage";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -48,6 +48,10 @@ export async function loginAction(f: FormData) {
     throw e;
   }
   await startSession(user);
+  if (user.role === "ortu") {
+    const anakId = await idAnakDariNama(getDb(), user.id, str(f, "nama"));
+    if (anakId) await ingatAnak(anakId);
+  }
   redirect(user.wajibGantiPin ? "/ganti-pin" : homeFor(user.role));
 }
 

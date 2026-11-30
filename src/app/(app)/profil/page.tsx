@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Kirim } from "@/components/kirim";
 import { keluarAction } from "@/app/actions";
 import { getDb } from "@/db";
 import { listMurid } from "@/lib/data";
@@ -12,7 +13,7 @@ export default async function Profil() {
   const anak = u.role === "ortu" ? await listMurid(getDb(), u) : [];
   return (
     <>
-      <Title>Profil</Title>
+      <Title ikon="orang">Profil</Title>
       <div className="card p-5"><div className="text-xl font-extrabold">{u.nama}</div><div className="text-muted">{ROLE[u.role]}</div></div>
       {anak.length > 0 && (
         <div className="card p-5">
@@ -29,7 +30,7 @@ export default async function Profil() {
         </div>
       )}
       <Link href="/ganti-pin" className="btn btn-soft w-full">Ganti PIN</Link>
-      <form action={keluarAction}><button className="btn btn-warn w-full">Keluar</button></form>
+      <form action={keluarAction}><Kirim className="btn btn-warn w-full">Keluar</Kirim></form>
     </>
   );
 }

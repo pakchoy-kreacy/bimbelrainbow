@@ -5,6 +5,7 @@ import "@fontsource/nunito/800.css";
 import "@fontsource/nunito/900.css";
 import "./globals.css";
 import { RegisterSW } from "@/components/register-sw";
+import { InstallBanner } from "@/components/install-banner";
 
 export const metadata: Metadata = {
   title: "Rainbow Kids",
@@ -22,6 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-dvh">
         {children}
         <RegisterSW />
+        <InstallBanner />
       </body>
     </html>
   );

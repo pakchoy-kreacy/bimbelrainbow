@@ -17,7 +17,7 @@ export default async function Perkembangan({ params }: { params: Promise<{ id: s
   const s = p.syaratNaik;
   return (
     <>
-      <Title back={u.role === "ortu" ? "/beranda" : "/tutor"}>{p.murid.nama}</Title>
+      <Title back={u.role === "ortu" ? "/beranda" : "/tutor"} ikon="tunas">{p.murid.nama}</Title>
       <div className="card space-y-3 p-5">
         <div className="flex items-center justify-between">
           <span className="font-bold">Level saat ini</span>

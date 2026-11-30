@@ -1,4 +1,5 @@
 import { aturPinAction, buatAkunAction } from "@/app/actions";
+import { Kirim } from "@/components/kirim";
 import { getDb } from "@/db";
 import { listAkun } from "@/lib/data";
 import { requireUser } from "@/lib/session";
@@ -21,7 +22,7 @@ export default async function Akun({ searchParams }: { searchParams: SP }) {
   const tautan = (r: string) => `/admin/akun?${new URLSearchParams({ ...(r ? { peran: r } : {}), ...(q ? { q } : {}) })}`;
   return (
     <>
-      <Title back="/admin">Akun & PIN</Title>
+      <Title back="/admin" ikon="kunci">Akun & PIN</Title>
       <Flash err={sp.err} msg={sp.msg} />
       <div className="rounded-2xl bg-primary-soft p-4 text-sm font-semibold text-primary">
         Orang tua masuk dengan <b>nama anak</b> + PIN. Guru dan admin masuk dengan <b>nama</b> + PIN.
@@ -35,13 +36,13 @@ export default async function Akun({ searchParams }: { searchParams: SP }) {
           <div><label className="label" htmlFor="nama">Nama (dipakai guru/admin untuk masuk)</label><input id="nama" name="nama" required className="input" /></div>
           <div><label className="label" htmlFor="hp">No HP (opsional)</label><input id="hp" name="hp" type="tel" inputMode="tel" className="input" /></div>
           <div><label className="label" htmlFor="whatsapp">WhatsApp guru (untuk tombol chat orang tua)</label><input id="whatsapp" name="whatsapp" type="tel" inputMode="tel" className="input" /></div>
-          <button className="btn w-full">Buat akun</button>
+          <Kirim className="btn w-full">Buat akun</Kirim>
         </form>
       </details>
       <form role="search" className="flex gap-2">
         {peran && <input type="hidden" name="peran" value={peran} />}
         <input name="q" type="search" defaultValue={sp.q ?? ""} placeholder="Cari nama orang tua, anak, atau guru" aria-label="Cari akun" className="input" />
-        <button className="btn btn-soft !px-4">Cari</button>
+        <Kirim className="btn btn-soft !px-4">Cari</Kirim>
       </form>
       <div className="flex flex-wrap gap-2" aria-label="Saring peran">
         {[["", `Semua (${semua.length})`], ["ortu", `Orang tua (${jumlah("ortu")})`], ["tutor", `Guru (${jumlah("tutor")})`], ["admin", `Admin (${jumlah("admin")})`]].map(([r, t]) => (
@@ -70,8 +71,8 @@ export default async function Akun({ searchParams }: { searchParams: SP }) {
                 <input type="hidden" name="id" value={a.id} />
                 <input name="pin" inputMode="numeric" pattern="\d{6}" maxLength={6} placeholder="PIN baru (6)" aria-label={`PIN baru ${a.nama}`} className="input" />
                 <input name="cadangan" inputMode="numeric" pattern="\d{5,6}" maxLength={6} placeholder={a.cadanganBawaan ? "Cadangan: 67890" : "Cadangan baru"} aria-label={`PIN cadangan ${a.nama}`} className="input" />
-                <button className="btn btn-sm col-span-1">Simpan</button>
-                <button name="aksi" value="reset" className="btn btn-sm btn-warn col-span-1">Reset ke 123456</button>
+                <Kirim className="btn btn-sm col-span-1">Simpan</Kirim>
+                <Kirim name="aksi" value="reset" className="btn btn-sm btn-warn col-span-1">Reset ke 123456</Kirim>
               </form>
             </details>
           </li>

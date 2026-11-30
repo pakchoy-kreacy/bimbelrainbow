@@ -1,3 +1,4 @@
+import { Kirim } from "@/components/kirim";
 import {
   anggotaKelasAction, buatJadwalAction, buatKelasAction, buatLevelAction, buatModulAction,
   hapusJadwalAction, hapusModulAction, syaratLevelAction, ubahKelasAction,
@@ -15,7 +16,7 @@ export default async function KelasAdmin({ searchParams }: { searchParams: SP })
   const levelNama = new Map(s.level.map((l) => [l.id, l.nama]));
   return (
     <>
-      <Title back="/admin">Kelas & Level</Title>
+      <Title back="/admin" ikon="buku">Kelas & Level</Title>
       <Flash err={sp.err} msg={sp.msg} />
 
       <section className="space-y-3">
@@ -30,7 +31,7 @@ export default async function KelasAdmin({ searchParams }: { searchParams: SP })
                 {l.modul.map((m, i) => (
                   <li key={m.id} className="flex items-center justify-between gap-2 rounded-2xl bg-bg px-3 py-2">
                     <span className="font-bold">{i + 1}. {m.nama}</span>
-                    <form action={hapusModulAction}><input type="hidden" name="id" value={m.id} /><button className="btn btn-sm btn-warn" aria-label={`Hapus ${m.nama}`}>Hapus</button></form>
+                    <form action={hapusModulAction}><input type="hidden" name="id" value={m.id} /><Kirim className="btn btn-sm btn-warn" aria-label={`Hapus ${m.nama}`}>Hapus</Kirim></form>
                   </li>
                 ))}
               </ol>
@@ -38,13 +39,13 @@ export default async function KelasAdmin({ searchParams }: { searchParams: SP })
                 <input type="hidden" name="levelId" value={l.id} />
                 <label className="label" htmlFor={`m${l.id}`}>Tambah modul (satu per baris)</label>
                 <textarea id={`m${l.id}`} name="nama" rows={3} required className="input" placeholder="Nama modul" />
-                <button className="btn btn-sm w-full">Tambah modul</button>
+                <Kirim className="btn btn-sm w-full">Tambah modul</Kirim>
               </form>
               <form action={syaratLevelAction} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
                 <input type="hidden" name="id" value={l.id} />
                 <div><label className="label text-sm" htmlFor={`n${l.id}`}>Nilai min</label><input id={`n${l.id}`} name="nilaiMin" type="number" min={0} max={100} defaultValue={l.nilaiMin} className="input" /></div>
                 <div><label className="label text-sm" htmlFor={`h${l.id}`}>Hadir min %</label><input id={`h${l.id}`} name="hadirMin" type="number" min={0} max={100} defaultValue={l.hadirMin} className="input" /></div>
-                <button className="btn btn-sm btn-soft !min-h-[52px]">Simpan</button>
+                <Kirim className="btn btn-sm btn-soft !min-h-[52px]">Simpan</Kirim>
               </form>
             </div>
           </details>
@@ -53,7 +54,7 @@ export default async function KelasAdmin({ searchParams }: { searchParams: SP })
           <div className="col-span-2"><label className="label" htmlFor="lvNama">Level baru</label><input id="lvNama" name="nama" required className="input" placeholder="Nama level" /></div>
           <div><label className="label text-sm" htmlFor="lvN">Nilai min</label><input id="lvN" name="nilaiMin" type="number" min={0} max={100} defaultValue={75} className="input" /></div>
           <div><label className="label text-sm" htmlFor="lvH">Hadir min %</label><input id="lvH" name="hadirMin" type="number" min={0} max={100} defaultValue={80} className="input" /></div>
-          <button className="btn col-span-2">Tambah level</button>
+          <Kirim className="btn col-span-2">Tambah level</Kirim>
         </form>
       </section>
 
@@ -70,7 +71,7 @@ export default async function KelasAdmin({ searchParams }: { searchParams: SP })
                   <input type="hidden" name="id" value={k.id} />
                   <select name="tutorId" defaultValue={k.tutorId} aria-label="Guru" className="input">{s.tutor.map((t) => <option key={t.id} value={t.id}>{t.nama}</option>)}</select>
                   <select name="levelId" defaultValue={k.levelId ?? 0} aria-label="Level" className="input"><option value={0}>Tanpa level</option>{s.level.map((l) => <option key={l.id} value={l.id}>{l.nama}</option>)}</select>
-                  <button className="btn btn-sm btn-soft col-span-2">Simpan guru & level</button>
+                  <Kirim className="btn btn-sm btn-soft col-span-2">Simpan guru & level</Kirim>
                 </form>
 
                 <div className="space-y-2">
@@ -79,7 +80,7 @@ export default async function KelasAdmin({ searchParams }: { searchParams: SP })
                   {k.jadwal.map((j) => (
                     <div key={j.id} className="flex items-center justify-between rounded-2xl bg-bg px-3 py-2">
                       <span className="font-bold">{HARI[j.hari]}, {j.jamMulai}-{j.jamSelesai}</span>
-                      <form action={hapusJadwalAction}><input type="hidden" name="id" value={j.id} /><button className="btn btn-sm btn-warn">Hapus</button></form>
+                      <form action={hapusJadwalAction}><input type="hidden" name="id" value={j.id} /><Kirim className="btn btn-sm btn-warn">Hapus</Kirim></form>
                     </div>
                   ))}
                   <form action={buatJadwalAction} className="grid grid-cols-3 gap-2">
@@ -87,7 +88,7 @@ export default async function KelasAdmin({ searchParams }: { searchParams: SP })
                     <select name="hari" aria-label="Hari" className="input">{HARI.slice(1).map((h, i) => <option key={h} value={i + 1}>{h}</option>)}</select>
                     <input name="jamMulai" type="time" required defaultValue="15:00" aria-label="Jam mulai" className="input" />
                     <input name="jamSelesai" type="time" required defaultValue="16:30" aria-label="Jam selesai" className="input" />
-                    <button className="btn btn-sm col-span-3">Tambah jadwal</button>
+                    <Kirim className="btn btn-sm col-span-3">Tambah jadwal</Kirim>
                   </form>
                 </div>
 
@@ -98,7 +99,7 @@ export default async function KelasAdmin({ searchParams }: { searchParams: SP })
                       <span className="font-bold">{m.nama}</span>
                       <form action={anggotaKelasAction}>
                         <input type="hidden" name="kelasId" value={k.id} /><input type="hidden" name="muridId" value={m.muridId} />
-                        <button name="aksi" value="keluar" className="btn btn-sm btn-warn">Keluarkan</button>
+                        <Kirim name="aksi" value="keluar" className="btn btn-sm btn-warn">Keluarkan</Kirim>
                       </form>
                     </div>
                   ))}
@@ -106,7 +107,7 @@ export default async function KelasAdmin({ searchParams }: { searchParams: SP })
                     <form action={anggotaKelasAction} className="flex gap-2">
                       <input type="hidden" name="kelasId" value={k.id} />
                       <select name="muridId" aria-label="Pilih murid" className="input">{bisaMasuk.map((m) => <option key={m.id} value={m.id}>{m.nama}</option>)}</select>
-                      <button className="btn btn-sm !min-h-[52px] whitespace-nowrap">Masukkan</button>
+                      <Kirim className="btn btn-sm !min-h-[52px] whitespace-nowrap">Masukkan</Kirim>
                     </form>
                   )}
                 </div>
@@ -122,7 +123,7 @@ export default async function KelasAdmin({ searchParams }: { searchParams: SP })
               <select name="tutorId" aria-label="Guru" className="input">{s.tutor.map((t) => <option key={t.id} value={t.id}>{t.nama}</option>)}</select>
               <select name="levelId" aria-label="Level" className="input"><option value={0}>Tanpa level</option>{s.level.map((l) => <option key={l.id} value={l.id}>{l.nama}</option>)}</select>
             </div>
-            <button className="btn w-full">Tambah kelas</button>
+            <Kirim className="btn w-full">Tambah kelas</Kirim>
           </form>
         )}
       </section>

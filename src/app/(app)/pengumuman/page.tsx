@@ -1,4 +1,5 @@
 import { bacaAction, pengumumanAction } from "@/app/actions";
+import { Kirim } from "@/components/kirim";
 import { getDb } from "@/db";
 import { listKelas, listPengumuman } from "@/lib/data";
 import { requireUser } from "@/lib/session";
@@ -12,7 +13,7 @@ export default async function Pengumuman({ searchParams }: { searchParams: SP })
   const kelas = u.role === "ortu" ? [] : await listKelas(db, u);
   return (
     <>
-      <Title back={u.role === "ortu" ? "/beranda" : undefined}>Pengumuman</Title>
+      <Title back={u.role === "ortu" ? "/beranda" : undefined} ikon="toa">Pengumuman</Title>
       <Flash err={sp.err} msg={sp.msg} />
       {u.role !== "ortu" && (
         <form action={pengumumanAction} className="card space-y-3 p-5">
@@ -24,7 +25,7 @@ export default async function Pengumuman({ searchParams }: { searchParams: SP })
               {u.role === "admin" && <option value="0">Semua orang tua</option>}
               {kelas.map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}
             </select></div>
-          <button className="btn w-full">Kirim</button>
+          <Kirim className="btn w-full">Kirim</Kirim>
         </form>
       )}
       {daftar.length === 0 && <p className="card p-4 text-muted">Belum ada pengumuman.</p>}
@@ -37,7 +38,7 @@ export default async function Pengumuman({ searchParams }: { searchParams: SP })
             </div>
             <p className="whitespace-pre-line">{p.isi}</p>
             <p className="text-sm text-muted">{p.pembuat} · {tglIndo(p.createdAt)}{p.kelasId ? " · khusus kelas" : ""}</p>
-            {!p.dibaca && <form action={bacaAction}><input type="hidden" name="id" value={p.id} /><button className="btn btn-soft !min-h-10">Tandai sudah dibaca</button></form>}
+            {!p.dibaca && <form action={bacaAction}><input type="hidden" name="id" value={p.id} /><Kirim className="btn btn-soft !min-h-10">Tandai sudah dibaca</Kirim></form>}
           </li>
         ))}
       </ul>

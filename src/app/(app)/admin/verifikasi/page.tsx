@@ -1,4 +1,5 @@
 import { verifikasiAction } from "@/app/actions";
+import { Kirim } from "@/components/kirim";
 import { getDb } from "@/db";
 import { listPembayaranMenunggu } from "@/lib/data";
 import { requireUser } from "@/lib/session";
@@ -10,7 +11,7 @@ export default async function Verifikasi({ searchParams }: { searchParams: SP })
   const antre = await listPembayaranMenunggu(getDb(), u);
   return (
     <>
-      <Title back="/admin">Verifikasi pembayaran</Title>
+      <Title back="/admin" ikon="centang">Verifikasi pembayaran</Title>
       <Flash err={sp.err} msg={sp.msg} />
       {antre.length === 0 && <p className="card p-4 text-muted">Tidak ada bukti yang menunggu.</p>}
       <ul className="space-y-3">
@@ -27,8 +28,8 @@ export default async function Verifikasi({ searchParams }: { searchParams: SP })
               <input type="hidden" name="id" value={p.id} />
               <input name="catatan" placeholder="Catatan bila ditolak (opsional)" aria-label="Catatan" className="input" />
               <div className="flex gap-2">
-                <button name="keputusan" value="setuju" className="btn flex-1">Nominal sesuai: Lunas</button>
-                <button name="keputusan" value="tolak" className="btn btn-warn flex-1">Tolak</button>
+                <Kirim name="keputusan" value="setuju" className="btn flex-1">Nominal sesuai: Lunas</Kirim>
+                <Kirim name="keputusan" value="tolak" className="btn btn-warn flex-1">Tolak</Kirim>
               </div>
             </form>
           </li>

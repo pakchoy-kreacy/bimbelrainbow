@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { Kirim } from "@/components/kirim";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { loginAction } from "@/app/actions";
@@ -68,7 +69,7 @@ export default async function Login({ searchParams }: { searchParams: SP }) {
               <label className="label" htmlFor="pin">PIN</label>
               <PinInput id="pin" name="pin" />
             </div>
-            <button className="btn w-full text-lg">Masuk</button>
+            <Kirim className="btn w-full text-lg">Masuk</Kirim>
             <p className="text-center text-sm font-bold text-muted">
               Pertama kali? PIN awal <b className="text-ink">123456</b>. Lupa PIN? Hubungi admin bimbel.
             </p>

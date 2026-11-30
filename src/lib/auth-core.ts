@@ -99,3 +99,10 @@ export async function namaStafLogin(db: DB) {
     .where(and(inArray(users.role, ["tutor", "admin"]), eq(users.aktif, true)));
   return rows.sort((a, b) => (a.role === b.role ? a.nama.localeCompare(b.nama) : a.role === "admin" ? -1 : 1));
 }
+
+/** Id anak (milik orang tua ini) yang namanya dipakai untuk login. */
+export async function idAnakDariNama(db: DB, ortuId: number, namaAnak: string) {
+  const [m] = await db.select({ id: murid.id }).from(murid)
+    .where(and(eq(murid.ortuId, ortuId), eq(murid.aktif, true), sql`lower(${murid.nama}) = ${normalNama(namaAnak).toLowerCase()}`));
+  return m?.id ?? null;
+}

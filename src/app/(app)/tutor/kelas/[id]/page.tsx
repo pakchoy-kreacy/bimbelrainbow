@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Kirim } from "@/components/kirim";
 import { notFound } from "next/navigation";
 import { absensiAction, catatanAction, modulAction, naikLevelAction, nilaiAction } from "@/app/actions";
 import { getDb } from "@/db";
@@ -22,7 +23,7 @@ export default async function KelasPage({ params, searchParams }: { params: Prom
   };
   return (
     <>
-      <Title back={u.role === "admin" ? "/admin" : "/tutor"}>{kelas.nama}</Title>
+      <Title back={u.role === "admin" ? "/admin" : "/tutor"} ikon="pensil">{kelas.nama}</Title>
       <Flash err={sp.err} msg={sp.msg} />
       <form action={absensiAction} className="card space-y-3 p-5">
         <input type="hidden" name="kelasId" value={kelasId} />
@@ -38,7 +39,7 @@ export default async function KelasPage({ params, searchParams }: { params: Prom
             </li>
           ))}
         </ul>
-        <button className="btn w-full">Simpan absensi</button>
+        <Kirim className="btn w-full">Simpan absensi</Kirim>
       </form>
       {detail.map((p) => (
         <section key={p.murid.id} className="card space-y-3 p-5">
@@ -56,7 +57,7 @@ export default async function KelasPage({ params, searchParams }: { params: Prom
               <form action={naikLevelAction} className={`flex items-center justify-between gap-2 rounded-2xl p-3 ${layak ? "bg-mint-soft" : "bg-bg"}`}>
                 <input type="hidden" name="kelasId" value={kelasId} /><input type="hidden" name="muridId" value={p.murid.id} /><input type="hidden" name="levelId" value={lanjut.id} />
                 <span className="text-sm font-bold">{layak ? `Layak naik ke ${lanjut.nama}` : "Belum memenuhi syarat naik level"}</span>
-                <button className="btn btn-sm whitespace-nowrap" disabled={!layak}>Naikkan</button>
+                <Kirim className="btn btn-sm whitespace-nowrap" disabled={!layak}>Naikkan</Kirim>
               </form>
             );
           })()}
@@ -64,7 +65,7 @@ export default async function KelasPage({ params, searchParams }: { params: Prom
             <input type="hidden" name="kelasId" value={kelasId} /><input type="hidden" name="muridId" value={p.murid.id} />
             <input name="judul" placeholder="Judul tes" aria-label="Judul tes" className="input" />
             <input name="nilai" type="number" min={0} max={100} required placeholder="0-100" aria-label="Nilai" className="input !w-24" />
-            <button className="btn !px-4">Simpan</button>
+            <Kirim className="btn !px-4">Simpan</Kirim>
           </form>
           {p.modul.some((m) => !m.selesai) && (
             <form action={modulAction} className="flex gap-2">
@@ -72,13 +73,13 @@ export default async function KelasPage({ params, searchParams }: { params: Prom
               <select name="modulId" aria-label="Modul selesai" className="input">
                 {p.modul.filter((m) => !m.selesai).map((m) => <option key={m.id} value={m.id}>{m.nama}</option>)}
               </select>
-              <button className="btn btn-soft !px-4 whitespace-nowrap">Selesai</button>
+              <Kirim className="btn btn-soft !px-4 whitespace-nowrap">Selesai</Kirim>
             </form>
           )}
           <form action={catatanAction} className="space-y-2">
             <input type="hidden" name="kelasId" value={kelasId} /><input type="hidden" name="muridId" value={p.murid.id} />
             <textarea name="isi" rows={2} required placeholder="Catatan untuk orang tua" aria-label="Catatan" className="input" />
-            <button className="btn btn-soft w-full">Simpan catatan</button>
+            <Kirim className="btn btn-soft w-full">Simpan catatan</Kirim>
           </form>
         </section>
       ))}

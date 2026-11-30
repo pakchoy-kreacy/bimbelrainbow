@@ -2,11 +2,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { getDb } from "@/db";
 import { jadwalMurid, listMurid, listPengumuman, listTagihan, perkembangan } from "@/lib/data";
-import { requireUser } from "@/lib/session";
+import { pilihAnak, requireUser } from "@/lib/session";
 import { Flash, HARI, Pilih, Progress, rupiah, type SP , periodeIndo } from "@/components/ui";
-import { Ikon, type NamaIkon } from "@/components/icons";
+import { Ikon3D, type NamaIkon3D } from "@/components/ikon3d";
 
-type Menu = { href?: string; t: string; i: NamaIkon; tile: string; ikon: string; catatan?: string };
+type Menu = { href?: string; t: string; i: NamaIkon3D; tile: string; catatan?: string };
 
 /** Hari (1=Senin..7=Minggu) dan jam sekarang di Jakarta. */
 function sekarangJakarta() {
@@ -21,7 +21,7 @@ export default async function Beranda({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const db = getDb();
   const anak = await listMurid(db, u);
-  const aktif = anak.find((a) => a.id === Number(sp.anak)) ?? anak[0];
+  const aktif = await pilihAnak(anak, sp.anak);
   const q = aktif ? `?anak=${aktif.id}` : "";
   const [p, jadwal, tagihan, info] = aktif
     ? await Promise.all([perkembangan(db, u, aktif.id), jadwalMurid(db, u, aktif.id), listTagihan(db, u, aktif.id), listPengumuman(db, u)])
@@ -34,14 +34,14 @@ export default async function Beranda({ searchParams }: { searchParams: SP }) {
   const modulPct = p && p.modulTotal ? Math.round((p.modulSelesai / p.modulTotal) * 100) : 0;
 
   const menu: Menu[] = [
-    { href: aktif ? `/anak/${aktif.id}` : undefined, t: "Perkembangan", i: "tunas", tile: "bg-mint-soft", ikon: "text-mint" },
-    { href: `/jadwal${q}`, t: "Jadwal Belajar", i: "kalender", tile: "bg-primary-soft", ikon: "text-primary" },
-    { href: `/izin${q}`, t: "Izin / Sakit", i: "catatan", tile: "bg-sun-soft", ikon: "text-[#a06a00]" },
-    { href: `/spp${q}`, t: "Bayar SPP", i: "kartu", tile: "bg-pink-soft", ikon: "text-pink", catatan: belum.length ? `${belum.length} belum dibayar` : undefined },
-    { href: "/pengumuman", t: "Pengumuman", i: "toa", tile: "bg-primary-soft", ikon: "text-primary", catatan: infoBaru ? `${infoBaru} info baru` : undefined },
-    { href: `/pesan${q}`, t: "Chat Tutor", i: "chat", tile: "bg-mint-soft", ikon: "text-mint" },
-    { t: "Galeri Kegiatan", i: "kamera", tile: "bg-[#efeafd]", ikon: "text-[#6a4fc4]", catatan: "Segera hadir" },
-    { t: "Activity Time", i: "palet", tile: "bg-sun-soft", ikon: "text-[#a06a00]", catatan: "Segera hadir" },
+    { href: aktif ? `/anak/${aktif.id}` : undefined, t: "Perkembangan", i: "tunas", tile: "bg-mint-soft" },
+    { href: `/jadwal${q}`, t: "Jadwal Belajar", i: "kalender", tile: "bg-primary-soft" },
+    { href: `/izin${q}`, t: "Izin / Sakit", i: "sakit", tile: "bg-sun-soft" },
+    { href: `/spp${q}`, t: "Bayar SPP", i: "uang", tile: "bg-pink-soft", catatan: belum.length ? `${belum.length} belum dibayar` : undefined },
+    { href: "/pengumuman", t: "Pengumuman", i: "toa", tile: "bg-primary-soft", catatan: infoBaru ? `${infoBaru} info baru` : undefined },
+    { href: `/pesan${q}`, t: "Chat Tutor", i: "chat", tile: "bg-mint-soft" },
+    { t: "Galeri Kegiatan", i: "kamera", tile: "bg-[#efeafd]", catatan: "Segera hadir" },
+    { t: "Activity Time", i: "palet", tile: "bg-sun-soft", catatan: "Segera hadir" },
   ];
 
   return (
@@ -95,7 +95,7 @@ export default async function Beranda({ searchParams }: { searchParams: SP }) {
 
       {belum[0] && (
         <Link href={`/spp${q}`} className="flex items-center gap-3 rounded-[1.6rem] bg-pink p-4 text-white shadow-[0_4px_0_#c22d66]">
-          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/20"><Ikon n="kartu" /></span>
+          <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white/25"><Ikon3D n="uang" size={34} /></span>
           <span className="flex-1">
             <span className="block font-black">SPP {periodeIndo(belum[0].periode)} belum dibayar</span>
             <span className="text-sm font-bold text-white/90">{rupiah(belum[0].jumlah)} · ketuk untuk bayar</span>
@@ -107,7 +107,7 @@ export default async function Beranda({ searchParams }: { searchParams: SP }) {
         {menu.map((m) => {
           const isi = (
             <>
-              <span className={`grid h-12 w-12 place-items-center rounded-2xl bg-white ${m.ikon}`}><Ikon n={m.i} className="h-7 w-7" /></span>
+              <span className="grid h-16 w-16 place-items-center rounded-[1.25rem] bg-white/75 transition-transform duration-200 group-active:scale-90"><Ikon3D n={m.i} size={44} /></span>
               <span>
                 <span className="block font-black leading-tight">{m.t}</span>
                 {m.catatan && <span className={`text-xs font-black ${m.href ? "text-pink" : "text-muted"}`}>{m.catatan}</span>}
@@ -115,9 +115,9 @@ export default async function Beranda({ searchParams }: { searchParams: SP }) {
             </>
           );
           return m.href ? (
-            <Link key={m.t} href={m.href} className={`tile ${m.tile} flex min-h-32 flex-col justify-between gap-3 p-4 transition active:scale-[.97]`}>{isi}</Link>
+            <Link key={m.t} href={m.href} className={`group tile ${m.tile} flex min-h-36 flex-col justify-between gap-3 p-4 transition-transform duration-150 active:scale-[.96]`}>{isi}</Link>
           ) : (
-            <div key={m.t} aria-disabled className={`tile ${m.tile} flex min-h-32 flex-col justify-between gap-3 p-4 opacity-55`}>{isi}</div>
+            <div key={m.t} aria-disabled className={`tile ${m.tile} flex min-h-36 flex-col justify-between gap-3 p-4 opacity-55 grayscale-[.4]`}>{isi}</div>
           );
         })}
       </div>

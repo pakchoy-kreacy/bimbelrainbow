@@ -50,3 +50,18 @@ export async function requireUser(...roles: Role[]): Promise<SessionUser> {
   if (roles.length && !roles.includes(u.role)) redirect(homeFor(u.role));
   return u;
 }
+
+const COOKIE_ANAK = "rk_anak";
+
+/** Ingat anak yang namanya dipakai saat login, agar langsung terpilih di beranda. */
+export async function ingatAnak(muridId: number) {
+  (await cookies()).set(COOKIE_ANAK, String(muridId), {
+    httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 30 * 86400,
+  });
+}
+
+/** Anak aktif: dari ?anak=, lalu dari anak yang dipakai login, lalu anak pertama. */
+export async function pilihAnak<T extends { id: number }>(anak: T[], dariUrl?: string): Promise<T | undefined> {
+  const id = Number(dariUrl) || Number((await cookies()).get(COOKIE_ANAK)?.value);
+  return anak.find((a) => a.id === id) ?? anak[0];
+}

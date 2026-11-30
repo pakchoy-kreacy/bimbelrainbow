@@ -1,8 +1,9 @@
 import Image from "next/image";
+import { Kirim } from "@/components/kirim";
 import { buktiAction } from "@/app/actions";
 import { getDb } from "@/db";
 import { infoCabang, listMurid, listTagihan } from "@/lib/data";
-import { requireUser } from "@/lib/session";
+import { pilihAnak, requireUser } from "@/lib/session";
 import { Flash, Pilih, Title, rupiah, tglIndo, type SP , periodeIndo } from "@/components/ui";
 
 const LABEL = { belum: "Belum bayar", menunggu: "Menunggu verifikasi", lunas: "Lunas" } as const;
@@ -13,13 +14,13 @@ export default async function Spp({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const db = getDb();
   const anak = await listMurid(db, u);
-  const aktif = anak.find((a) => a.id === Number(sp.anak)) ?? anak[0];
+  const aktif = await pilihAnak(anak, sp.anak);
   const tagihan = aktif ? await listTagihan(db, u, aktif.id) : [];
   const cab = await infoCabang(db, u);
   const harusBayar = tagihan.filter((t) => t.status === "belum");
   return (
     <>
-      <Title back="/beranda">Pembayaran SPP</Title>
+      <Title back="/beranda" ikon="uang">Pembayaran SPP</Title>
       <Flash err={sp.err} msg={sp.msg} />
       <Pilih anak={anak} aktif={aktif?.id ?? 0} base="/spp" />
       {harusBayar.length > 0 && (
@@ -48,7 +49,7 @@ export default async function Spp({ searchParams }: { searchParams: SP }) {
                 <input type="hidden" name="tagihanId" value={t.id} /><input type="hidden" name="anak" value={aktif!.id} />
                 <label className="label" htmlFor={`b${t.id}`}>Unggah bukti bayar</label>
                 <input id={`b${t.id}`} name="bukti" type="file" accept="image/*" required className="input !pt-2.5" />
-                <button className="btn w-full">Kirim bukti</button>
+                <Kirim className="btn w-full">Kirim bukti</Kirim>
               </form>
             )}
           </li>

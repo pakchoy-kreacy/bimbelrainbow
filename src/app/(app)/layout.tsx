@@ -12,16 +12,16 @@ const NAV: Record<string, NavItem[]> = {
     { href: "/profil", label: "Profil", icon: "orang" },
   ],
   tutor: [
-    { href: "/tutor", label: "Kelas", icon: "kelas" },
+    { href: "/tutor", label: "Kelas", icon: "sekolah" },
     { href: "/persetujuan", label: "Izin", icon: "catatan" },
     { href: "/pengumuman", label: "Info", icon: "toa" },
     { href: "/profil", label: "Profil", icon: "orang" },
   ],
   admin: [
     { href: "/admin", label: "Dasbor", icon: "grafik" },
-    { href: "/admin/kelas", label: "Kelas", icon: "kelas" },
+    { href: "/admin/kelas", label: "Kelas", icon: "sekolah" },
     { href: "/admin/murid", label: "Murid", icon: "anak" },
-    { href: "/admin/tagihan", label: "SPP", icon: "kartu" },
+    { href: "/admin/tagihan", label: "SPP", icon: "uang" },
     { href: "/profil", label: "Lainnya", icon: "lainnya" },
   ],
 };
@@ -43,7 +43,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
         </div>
       </header>
-      <main className="relative -mt-14 space-y-4 px-4">{children}</main>
+      <main className="masuk relative -mt-14 space-y-4 px-4">{children}</main>
       <BottomNav items={NAV[u.role]} />
     </div>
   );

@@ -1,7 +1,8 @@
 import { ajukanIzinAction } from "@/app/actions";
+import { Kirim } from "@/components/kirim";
 import { getDb } from "@/db";
 import { hariIni, listIzin, listKelas, listMurid, jadwalMurid } from "@/lib/data";
-import { requireUser } from "@/lib/session";
+import { pilihAnak, requireUser } from "@/lib/session";
 import { Flash, Pilih, Title, tglIndo, type SP } from "@/components/ui";
 
 const STATUS = { menunggu: "Menunggu", disetujui: "Disetujui", ditolak: "Ditolak" } as const;
@@ -12,13 +13,13 @@ export default async function Izin({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const db = getDb();
   const anak = await listMurid(db, u);
-  const aktif = anak.find((a) => a.id === Number(sp.anak)) ?? anak[0];
+  const aktif = await pilihAnak(anak, sp.anak);
   const kelasIds = new Set((aktif ? await jadwalMurid(db, u, aktif.id) : []).map((j) => j.kelas));
   const kelas = (await listKelas(db, u)).filter((k) => kelasIds.has(k.nama));
   const riwayat = (await listIzin(db, u)).filter((r) => r.muridId === aktif?.id);
   return (
     <>
-      <Title back="/beranda">Izin / Sakit</Title>
+      <Title back="/beranda" ikon="sakit">Izin / Sakit</Title>
       <Flash err={sp.err} msg={sp.msg} />
       <Pilih anak={anak} aktif={aktif?.id ?? 0} base="/izin" />
       {aktif && (
@@ -31,7 +32,7 @@ export default async function Izin({ searchParams }: { searchParams: SP }) {
           <div><label className="label" htmlFor="jenis">Jenis</label>
             <select id="jenis" name="jenis" className="input"><option value="izin">Izin</option><option value="sakit">Sakit</option></select></div>
           <div><label className="label" htmlFor="alasan">Alasan</label><textarea id="alasan" name="alasan" required rows={3} className="input" /></div>
-          <button className="btn w-full">Kirim pengajuan</button>
+          <Kirim className="btn w-full">Kirim pengajuan</Kirim>
         </form>
       )}
       <h2 className="font-extrabold">Riwayat pengajuan</h2>

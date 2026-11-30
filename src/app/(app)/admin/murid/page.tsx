@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Kirim } from "@/components/kirim";
 import { arsipMuridAction, buatMuridAction, imporAction } from "@/app/actions";
 import { getDb } from "@/db";
 import { daftarOrtu, listKelas, listMurid } from "@/lib/data";
@@ -13,7 +14,7 @@ export default async function MuridPage({ searchParams }: { searchParams: SP }) 
   const [murid, ortu, kelas] = await Promise.all([listMurid(db, u), daftarOrtu(db, u), listKelas(db, u)]);
   return (
     <>
-      <Title back="/admin">Data murid</Title>
+      <Title back="/admin" ikon="anak">Data murid</Title>
       <Flash err={sp.err} msg={sp.msg} />
 
       <form action={imporAction} className="card space-y-3 p-5">
@@ -25,7 +26,7 @@ export default async function MuridPage({ searchParams }: { searchParams: SP }) 
         <Link href="/api/template-impor" className="btn btn-soft w-full" prefetch={false}><Ikon n="unduh" /> Unduh template Excel</Link>
         <input name="excel" type="file" required accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
           aria-label="File Excel" className="input !pt-3" />
-        <button className="btn w-full">Impor</button>
+        <Kirim className="btn w-full">Impor</Kirim>
       </form>
 
       <details className="card p-5">
@@ -40,7 +41,7 @@ export default async function MuridPage({ searchParams }: { searchParams: SP }) 
           </div>
           <div><label className="label" htmlFor="kelasId">Kelas</label>
             <select id="kelasId" name="kelasId" className="input"><option value="0">Belum ada kelas</option>{kelas.map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}</select></div>
-          <button className="btn w-full" disabled={!ortu.length}>Tambah</button>
+          <Kirim className="btn w-full" disabled={!ortu.length}>Tambah</Kirim>
         </form>
       </details>
 
@@ -50,7 +51,7 @@ export default async function MuridPage({ searchParams }: { searchParams: SP }) 
         {murid.map((m) => (
           <li key={m.id} className="card flex items-center justify-between gap-2 p-4">
             <Link href={`/anak/${m.id}`} className="font-extrabold text-primary">{m.nama}</Link>
-            <form action={arsipMuridAction}><input type="hidden" name="id" value={m.id} /><button className="btn btn-sm btn-warn">Arsipkan</button></form>
+            <form action={arsipMuridAction}><input type="hidden" name="id" value={m.id} /><Kirim className="btn btn-sm btn-warn">Arsipkan</Kirim></form>
           </li>
         ))}
       </ul>

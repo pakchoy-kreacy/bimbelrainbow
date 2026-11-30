@@ -4,7 +4,8 @@ import { getDb } from "@/db";
 import { dasbor, listKelas } from "@/lib/data";
 import { requireUser } from "@/lib/session";
 import { Flash, type SP } from "@/components/ui";
-import { Ikon, type NamaIkon } from "@/components/icons";
+import { Ikon } from "@/components/icons";
+import { Ikon3D, type NamaIkon3D } from "@/components/ikon3d";
 
 export default async function Admin({ searchParams }: { searchParams: SP }) {
   const u = await requireUser("admin");
@@ -24,10 +25,10 @@ export default async function Admin({ searchParams }: { searchParams: SP }) {
   const selesai = langkah.filter((l) => l.ok).length;
   const berikut = langkah.find((l) => !l.ok);
 
-  const tugas: { t: string; n: number; href: string; i: NamaIkon }[] = [
-    { t: "Bukti bayar perlu dicek", n: d.buktiMenunggu, href: "/admin/verifikasi", i: "bayar" },
-    { t: "Izin/sakit menunggu", n: d.izinMenunggu, href: "/persetujuan", i: "catatan" },
-    { t: "Tagihan lewat jatuh tempo", n: d.tunggakan, href: "/admin/tagihan", i: "kartu" },
+  const tugas: { t: string; n: number; href: string; i: NamaIkon3D }[] = [
+    { t: "Bukti bayar perlu dicek", n: d.buktiMenunggu, href: "/admin/verifikasi", i: "uang" },
+    { t: "Izin/sakit menunggu", n: d.izinMenunggu, href: "/persetujuan", i: "sakit" },
+    { t: "Tagihan lewat jatuh tempo", n: d.tunggakan, href: "/admin/tagihan", i: "tunggu" },
   ];
   const adaTugas = tugas.some((x) => x.n > 0);
 
@@ -66,7 +67,7 @@ export default async function Admin({ searchParams }: { searchParams: SP }) {
       <section className="space-y-2">
         {tugas.map((x) => (
           <Link key={x.t} href={x.href} className="card flex items-center gap-3 p-4">
-            <span className={`grid h-11 w-11 place-items-center rounded-2xl ${x.n ? "bg-pink-soft text-pink" : "bg-bg text-muted"}`}><Ikon n={x.i} /></span>
+            <span className={`grid h-12 w-12 place-items-center rounded-2xl ${x.n ? "bg-pink-soft" : "bg-bg grayscale-[.5] opacity-70"}`}><Ikon3D n={x.i} size={34} /></span>
             <span className="flex-1 font-bold">{x.t}</span>
             <span className={`text-2xl font-black ${x.n ? "text-pink" : "text-muted"}`}>{x.n}</span>
           </Link>
