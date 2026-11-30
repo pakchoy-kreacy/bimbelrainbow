@@ -39,3 +39,7 @@ Tidak memakai RLS. Semua akses lewat `src/lib/data.ts`, yang membatasi query per
 ## Belum dibuat (rilis 2/3 di PRD)
 
 Notifikasi push, antrean input tutor saat offline, usulan naik level otomatis, galeri, Activity Time, laporan PDF, QRIS dinamis.
+
+## Deploy
+
+Vercel: production branch `main`. Env wajib: `DATABASE_URL` (Neon pooled), `SESSION_SECRET`; `BLOB_READ_WRITE_TOKEN` otomatis dari Vercel Blob.
