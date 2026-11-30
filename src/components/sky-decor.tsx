@@ -19,9 +19,9 @@ function Bintang({ className }: { className: string }) {
 export function SkyDecor() {
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
-      <Awan className="absolute -left-6 top-10 w-28 opacity-30" />
-      <Awan className="absolute right-[-1.5rem] top-2 w-36 opacity-25" />
-      <Awan className="absolute bottom-6 right-16 w-20 opacity-20" />
+      <Awan className="awan awan-1 absolute -left-6 top-10 w-28 opacity-30" />
+      <Awan className="awan awan-2 absolute right-[-1.5rem] top-2 w-36 opacity-25" />
+      <Awan className="awan awan-3 absolute bottom-6 right-16 w-20 opacity-20" />
       <Bintang className="absolute right-24 top-6 w-5" />
       <Bintang className="absolute left-1/2 top-16 w-3.5" />
       <Bintang className="absolute bottom-10 left-8 w-4" />

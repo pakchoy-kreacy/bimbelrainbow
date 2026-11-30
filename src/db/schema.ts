@@ -38,6 +38,8 @@ export const users = pgTable("users", {
   /** PIN cadangan; null = cadangan bawaan (67890). Diatur admin. */
   pinCadanganHash: text("pin_cadangan_hash"),
   wajibGantiPin: boolean("wajib_ganti_pin").default(true).notNull(),
+  /** Naik setiap PIN direset/diganti admin: semua sesi lama di HP lain otomatis keluar. */
+  sesiVersi: integer("sesi_versi").default(0).notNull(),
   kodeAktivasi: text("kode_aktivasi"),
   kodeBerlakuSampai: timestamp("kode_berlaku_sampai"),
   gagalLogin: integer("gagal_login").default(0).notNull(),

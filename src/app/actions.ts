@@ -62,7 +62,8 @@ export async function gantiPinAction(f: FormData) {
   if (u.intip) balik(homeFor(u.role), "err", "Mode cek tidak bisa mengganti PIN.");
   if (str(f, "pinBaru") !== str(f, "pinBaru2")) balik("/ganti-pin", "err", "PIN baru dan ulangi PIN tidak sama.");
   try {
-    await gantiPinSendiri(getDb(), u.id, str(f, "pinLama"), str(f, "pinBaru"));
+    const sesiVersi = await gantiPinSendiri(getDb(), u.id, str(f, "pinLama"), str(f, "pinBaru"));
+    await startSession({ ...u, wajibGantiPin: false, sesiVersi });
   } catch (e) {
     if (e instanceof AuthError) balik("/ganti-pin", "err", e.message);
     throw e;

@@ -112,3 +112,11 @@ details[open] > summary::after { transform: rotate(-135deg) translateY(-2px); }
 .masuk > *:nth-child(n+5) { animation-delay: .16s; }
 .kerangka { background: linear-gradient(90deg, #f3ead9 25%, #fbf5ea 50%, #f3ead9 75%); background-size: 200% 100%; animation: kilau 1.2s linear infinite; border-radius: 1.6rem; }
 @media (prefers-reduced-motion: reduce) { .masuk > *, .kerangka { animation: none !important; } }
+
+/* Awan di langit header melayang pelan (permintaan pemilik). Hanya transform agar ringan di HP; mati bila pengguna mematikan animasi. */
+@keyframes melayang { from { transform: translateX(0); } to { transform: translateX(var(--jarak, 36px)); } }
+.awan { animation: melayang var(--durasi, 38s) ease-in-out infinite alternate; will-change: transform; }
+.awan-1 { --jarak: 90px; --durasi: 18s; }
+.awan-2 { --jarak: -110px; --durasi: 24s; }
+.awan-3 { --jarak: 70px; --durasi: 15s; }
+@media (prefers-reduced-motion: reduce) { .awan { animation: none; } }

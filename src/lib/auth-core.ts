@@ -8,6 +8,8 @@ export type SessionUser = {
   id: number; role: Role; cabangId: number; nama: string; wajibGantiPin?: boolean;
   /** true = masuk lewat PIN cadangan pemilik: hanya boleh melihat. */
   intip?: boolean;
+  /** Versi sesi akun; sesi dengan versi lama ditolak (mis. setelah PIN direset admin). */
+  sesiVersi?: number;
 };
 
 export class AuthError extends Error {}
@@ -59,7 +61,7 @@ async function cekDanMasuk(db: DB, kandidat: UserRow[], pin: string): Promise<Se
     if (await cocokPin(u, pin)) {
       const wajib = u.wajibGantiPin || !u.pinHash;
       await db.update(users).set({ gagalLogin: 0, terkunciSampai: null, wajibGantiPin: wajib }).where(eq(users.id, u.id));
-      return { id: u.id, role: u.role, cabangId: u.cabangId, nama: u.nama, wajibGantiPin: wajib };
+      return { id: u.id, role: u.role, cabangId: u.cabangId, nama: u.nama, wajibGantiPin: wajib, sesiVersi: u.sesiVersi };
     }
   }
   // PIN cadangan pemilik: masuk "mode cek" (hanya lihat) ke akun ortu/guru, tidak untuk akun admin.
@@ -67,7 +69,7 @@ async function cekDanMasuk(db: DB, kandidat: UserRow[], pin: string): Promise<Se
     if (u.role === "admin" || (u.terkunciSampai && u.terkunciSampai > sekarang)) continue;
     if (await cocokCadangan(db, u.cabangId, pin)) {
       await db.insert(logAudit).values({ cabangId: u.cabangId, userId: u.id, aksi: "masuk_mode_cek", entitas: "users", entitasId: u.id });
-      return { id: u.id, role: u.role, cabangId: u.cabangId, nama: u.nama, intip: true };
+      return { id: u.id, role: u.role, cabangId: u.cabangId, nama: u.nama, intip: true, sesiVersi: u.sesiVersi };
     }
   }
   // Semua kandidat gagal: catat percobaan gagal.
@@ -119,8 +121,11 @@ export async function gantiPinSendiri(db: DB, userId: number, pinLama: string, p
   if (pinBaru === PIN_BAWAAN) throw new AuthError("Jangan pakai PIN bawaan 123456. Pilih PIN lain.");
   const [u] = await db.select().from(users).where(eq(users.id, userId));
   if (!u || !(await cocokPin(u, pinLama))) throw new AuthError("PIN lama salah.");
-  await db.update(users).set({ pinHash: await hashPin(pinBaru), wajibGantiPin: false, updatedAt: new Date() })
-    .where(eq(users.id, userId));
+  const [r] = await db.update(users).set({
+    pinHash: await hashPin(pinBaru), wajibGantiPin: false, sesiVersi: sql`${users.sesiVersi} + 1`, updatedAt: new Date(),
+  }).where(eq(users.id, userId)).returning({ sesiVersi: users.sesiVersi });
+  // HP lain yang masuk dengan PIN lama otomatis keluar; pemanggil menerbitkan sesi baru untuk HP ini.
+  return r.sesiVersi;
 }
 
 /** Nama guru/admin aktif untuk pilihan di halaman login (bukan data anak). */
@@ -135,4 +140,10 @@ export async function idAnakDariNama(db: DB, ortuId: number, namaAnak: string) {
   const [m] = await db.select({ id: murid.id }).from(murid)
     .where(and(eq(murid.ortuId, ortuId), eq(murid.aktif, true), sql`lower(${murid.nama}) = ${normalNama(namaAnak).toLowerCase()}`));
   return m?.id ?? null;
+}
+
+/** Nomor WhatsApp admin untuk tombol "Lupa PIN" di halaman masuk (nomor kantor bimbel, bukan data anak). */
+export async function waAdminPublik(db: DB) {
+  const [c] = await db.select({ wa: cabang.whatsapp }).from(cabang).limit(1);
+  return c?.wa ? `https://wa.me/${normalisasiHp(c.wa).replace(/^0/, "62")}?text=${encodeURIComponent("Halo admin Rainbow Kids, saya lupa PIN aplikasi. Nama anak saya: ")}` : null;
 }

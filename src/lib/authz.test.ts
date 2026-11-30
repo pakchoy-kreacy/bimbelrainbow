@@ -405,3 +405,16 @@ describe("Activity Time & galeri", () => {
     await d.hapusKegiatan(db, guru, kg);
   });
 });
+
+describe("sesi panjang & reset PIN", () => {
+  it("reset PIN oleh admin dan ganti PIN sendiri menaikkan versi sesi (HP lama otomatis keluar)", async () => {
+    const admin = sess(s.admin);
+    const awal = await loginOrtu(db, "Gita", DEMO_PIN);
+    await d.aturPin(db, admin, awal.id, { pin: "bawaan" });
+    const setelahReset = await loginOrtu(db, "Gita", "123456");
+    expect(setelahReset.sesiVersi).toBe((awal.sesiVersi ?? 0) + 1);
+    const baru = await gantiPinSendiri(db, awal.id, "123456", "135790");
+    expect(baru).toBe((setelahReset.sesiVersi ?? 0) + 1);
+    expect((await loginOrtu(db, "Gita", "135790")).sesiVersi).toBe(baru);
+  });
+});

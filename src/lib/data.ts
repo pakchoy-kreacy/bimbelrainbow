@@ -457,7 +457,10 @@ export async function aturPin(db: DB, u: SessionUser, userId: number, p: { pin: 
   butuhPeran(u, "admin");
   const [t] = await db.select().from(users).where(and(eq(users.id, userId), eq(users.cabangId, u.cabangId)));
   if (!t) throw new AccessError("Akun tidak ditemukan.");
-  const set: Partial<typeof users.$inferInsert> = { updatedAt: new Date(), gagalLogin: 0, terkunciSampai: null, wajibGantiPin: true };
+  const set: Partial<typeof users.$inferInsert> = {
+    updatedAt: new Date(), gagalLogin: 0, terkunciSampai: null, wajibGantiPin: true,
+    sesiVersi: sql`${users.sesiVersi} + 1` as unknown as number, // semua HP yang sedang masuk ke akun ini otomatis keluar
+  };
   if (p.pin === "bawaan") set.pinHash = null;
   else {
     if (!validPin(p.pin)) throw new RuleError("PIN harus 6 angka.");
@@ -896,36 +899,30 @@ export type Notif = { judul: string; isi: string; href: string; ikon: string; wa
 
 /** Kotak notifikasi dihitung dari data yang ada: hal yang menunggu tindakan atau kabar baru. */
 export async function notifikasi(db: DB, u: SessionUser): Promise<Notif[]> {
+  const staf = u.role === "admin" || u.role === "tutor";
+  const seminggu = new Date(Date.now() - 7 * 864e5), tigaHari = new Date(Date.now() - 3 * 864e5);
+  // Semua query dijalankan bersamaan agar hemat waktu (satu putaran ke database).
+  const [izinTunggu, bukti, izinOrtu, tagihanOrtu, kegiatanOrtu, info] = await Promise.all([
+    staf ? listIzin(db, u, "menunggu") : Promise.resolve([]),
+    u.role === "admin" ? listPembayaranMenunggu(db, u) : Promise.resolve([]),
+    u.role === "ortu" ? listIzin(db, u) : Promise.resolve([]),
+    u.role === "ortu" ? listTagihan(db, u) : Promise.resolve([]),
+    u.role === "ortu" ? listKegiatan(db, u) : Promise.resolve([]),
+    listPengumuman(db, u),
+  ]);
   const out: Notif[] = [];
-  if (u.role === "admin" || u.role === "tutor") {
-    for (const r of await listIzin(db, u, "menunggu")) {
-      out.push({ judul: `Pengajuan ${r.jenis}: ${r.murid}`, isi: `${r.kelas} · ${r.alasan}`, href: "/persetujuan", ikon: "sakit", waktu: r.createdAt, baru: true });
-    }
+  for (const r of izinTunggu) out.push({ judul: `Pengajuan ${r.jenis}: ${r.murid}`, isi: `${r.kelas} · ${r.alasan}`, href: "/persetujuan", ikon: "sakit", waktu: r.createdAt, baru: true });
+  for (const p of bukti) out.push({ judul: `Bukti bayar SPP: ${p.murid}`, isi: `Periode ${p.periode}, cek lalu tandai lunas`, href: "/admin/verifikasi", ikon: "uang", waktu: p.createdAt, baru: true });
+  for (const r of izinOrtu.filter((x) => x.status !== "menunggu" && x.createdAt > seminggu)) {
+    out.push({ judul: `Izin ${r.murid} ${r.status}`, isi: `${r.jenis} ${r.tanggal}`, href: `/izin?anak=${r.muridId}`, ikon: r.status === "disetujui" ? "centang" : "sakit", waktu: r.createdAt, baru: true });
   }
-  if (u.role === "admin") {
-    for (const p of await listPembayaranMenunggu(db, u)) {
-      out.push({ judul: `Bukti bayar SPP: ${p.murid}`, isi: `Periode ${p.periode}, cek lalu tandai lunas`, href: "/admin/verifikasi", ikon: "uang", waktu: p.createdAt, baru: true });
-    }
+  for (const t of tagihanOrtu.filter((x) => x.status === "belum")) {
+    out.push({ judul: `SPP ${t.murid} belum dibayar`, isi: `Periode ${t.periode}, jatuh tempo ${t.jatuhTempo}`, href: `/spp?anak=${t.muridId}`, ikon: "uang", waktu: null, baru: true });
   }
-  if (u.role === "ortu") {
-    const seminggu = new Date(Date.now() - 7 * 864e5);
-    const izin = await listIzin(db, u);
-    for (const r of izin.filter((x) => x.status !== "menunggu" && x.createdAt > seminggu)) {
-      out.push({ judul: `Izin ${r.murid} ${r.status}`, isi: `${r.jenis} ${r.tanggal}`, href: `/izin?anak=${r.muridId}`, ikon: r.status === "disetujui" ? "centang" : "sakit", waktu: r.createdAt, baru: true });
-    }
-    for (const t of (await listTagihan(db, u)).filter((x) => x.status === "belum")) {
-      out.push({ judul: `SPP ${t.murid} belum dibayar`, isi: `Periode ${t.periode}, jatuh tempo ${t.jatuhTempo}`, href: `/spp?anak=${t.muridId}`, ikon: "uang", waktu: null, baru: true });
-    }
+  for (const k of kegiatanOrtu.filter((x) => x.createdAt > tigaHari && x.tanggal >= hariIni())) {
+    out.push({ judul: `${k.jenis === "acara" ? "Acara" : "Kegiatan"}: ${k.judul}`, isi: `${k.tanggal}${k.jam ? ` pukul ${k.jam}` : ""}${k.kelas ? ` · ${k.kelas}` : ""}`, href: "/activity", ikon: "palet", waktu: k.createdAt, baru: true });
   }
-  if (u.role === "ortu") {
-    const tigaHari = new Date(Date.now() - 3 * 864e5);
-    for (const k of (await listKegiatan(db, u)).filter((x) => x.createdAt > tigaHari && x.tanggal >= hariIni())) {
-      out.push({ judul: `${k.jenis === "acara" ? "Acara" : "Kegiatan"}: ${k.judul}`, isi: `${k.tanggal}${k.jam ? ` pukul ${k.jam}` : ""}${k.kelas ? ` · ${k.kelas}` : ""}`, href: "/activity", ikon: "palet", waktu: k.createdAt, baru: true });
-    }
-  }
-  for (const p of (await listPengumuman(db, u)).filter((x) => !x.dibaca)) {
-    out.push({ judul: p.judul, isi: p.isi, href: "/pengumuman", ikon: "toa", waktu: p.createdAt, baru: true });
-  }
+  for (const p of info.filter((x) => !x.dibaca)) out.push({ judul: p.judul, isi: p.isi, href: "/pengumuman", ikon: "toa", waktu: p.createdAt, baru: true });
   return out.sort((a, b) => (b.waktu?.getTime() ?? 0) - (a.waktu?.getTime() ?? 0));
 }
 

@@ -29,6 +29,13 @@
       "when": 1796024155186,
       "tag": "0003_rich_the_liberteens",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796024772688,
+      "tag": "0004_faulty_tag",
+      "breakpoints": true
     }
   ]
 }

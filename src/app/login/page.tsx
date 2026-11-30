@@ -9,7 +9,7 @@ import { PinInput } from "@/components/pin-input";
 import { SkyDecor } from "@/components/sky-decor";
 import { getUser, homeFor } from "@/lib/session";
 import { getDb } from "@/db";
-import { namaStafLogin } from "@/lib/auth-core";
+import { namaStafLogin, waAdminPublik } from "@/lib/auth-core";
 import { daftarMasukAnak } from "@/lib/data";
 import { PilihAnak } from "@/components/pilih-anak";
 
@@ -21,7 +21,7 @@ export default async function Login({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const staf = sp.peran === "staf";
   const daftarStaf = staf ? await namaStafLogin(getDb()) : [];
-  const daftarAnak = staf ? [] : await daftarMasukAnak(getDb());
+  const [daftarAnak, waAdmin] = await Promise.all([staf ? [] : daftarMasukAnak(getDb()), waAdminPublik(getDb())]);
   return (
     <main className="sky relative min-h-dvh overflow-hidden">
       <SkyDecor />
@@ -75,8 +75,13 @@ export default async function Login({ searchParams }: { searchParams: SP }) {
             </div>
             <Kirim className="btn w-full text-lg">Masuk</Kirim>
             <p className="text-center text-sm font-bold text-muted">
-              Pertama kali? PIN awal <b className="text-ink">123456</b>. Lupa PIN? Hubungi admin bimbel.
+              Pertama kali? PIN awal <b className="text-ink">123456</b>. Cukup masuk sekali, HP akan mengingat Anda.
             </p>
+            {waAdmin ? (
+              <a href={waAdmin} target="_blank" rel="noopener noreferrer" className="block text-center text-sm font-black text-primary underline">Lupa PIN? Chat admin lewat WhatsApp</a>
+            ) : (
+              <p className="text-center text-sm font-bold text-muted">Lupa PIN? Hubungi admin bimbel untuk reset.</p>
+            )}
           </form>
         </div>
 
