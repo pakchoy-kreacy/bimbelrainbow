@@ -6,7 +6,7 @@ type Bagian = { judul: string; langkah: React.ReactNode[] };
 
 const ADMIN: Bagian[] = [
   { judul: "Persiapan pertama (sekali saja)", langkah: [
-    <>Buka <Link className="font-black text-primary underline" href="/admin/pengaturan">Pengaturan</Link>: pasang QRIS, isi WhatsApp admin, ganti PIN cadangan.</>,
+    <>Buka <Link className="font-black text-primary underline" href="/admin/pengaturan">Pengaturan</Link>: pasang QRIS dan isi WhatsApp admin.</>,
     <>Buka <Link className="font-black text-primary underline" href="/admin/akun">Akun & PIN</Link>: tambah akun setiap guru.</>,
     <>Buka <Link className="font-black text-primary underline" href="/admin/kelas">Kelas</Link>: buat level, isi modul tiap level, buat kelas, pilih guru, tambah jadwal.</>,
     <>Buka <Link className="font-black text-primary underline" href="/admin/murid">Murid</Link>: unduh template Excel, isi nama anak dan kelas, lalu impor. Setiap anak otomatis bisa dipakai orang tuanya untuk masuk.</>,
@@ -22,10 +22,6 @@ const ADMIN: Bagian[] = [
     "Awal bulan: buat tagihan SPP di menu SPP.",
     "Setiap hari: cek Dasbor. Bukti bayar yang masuk dicocokkan dengan mutasi rekening, lalu ketuk Lunas.",
     "Pembayaran tunai: menu SPP, ketuk Lunas tunai di nama murid.",
-  ]},
-  { judul: "Mengecek akun orang tua atau guru", langkah: [
-    "Di halaman masuk, pilih tab sesuai akun, pilih nama, lalu masukkan PIN cadangan pemilik.",
-    "Anda masuk dalam mode cek: hanya melihat, tidak bisa mengubah data. Ketuk Selesai untuk keluar.",
   ]},
 ];
 

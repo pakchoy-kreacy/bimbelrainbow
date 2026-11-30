@@ -1,11 +1,10 @@
 import { Kirim } from "@/components/kirim";
 import { PilihFile } from "@/components/pilih-file";
-import { pinCadanganAction, profilBimbelAction, qrisAction } from "@/app/actions";
+import { profilBimbelAction, qrisAction } from "@/app/actions";
 import { getDb } from "@/db";
 import { infoCabang } from "@/lib/data";
 import { requireUser } from "@/lib/session";
 import { Flash, Title, type SP } from "@/components/ui";
-import { PinInput } from "@/components/pin-input";
 
 export default async function Pengaturan({ searchParams }: { searchParams: SP }) {
   const u = await requireUser("admin");
@@ -43,19 +42,6 @@ export default async function Pengaturan({ searchParams }: { searchParams: SP })
         </form>
       </section>
 
-      <section className="card space-y-3 p-5">
-        <h2 className="text-lg font-black">PIN cadangan pemilik</h2>
-        <div className="space-y-1 rounded-2xl bg-sun-soft p-4 text-sm font-semibold">
-          <p>Satu PIN khusus untuk Anda agar bisa masuk ke akun <b>orang tua atau guru mana pun</b> dan melihat isinya, misalnya saat membantu orang tua.</p>
-          <p>Masuk dengan PIN ini membuka <b>mode cek</b>: hanya melihat, tidak bisa mengubah data, dan setiap pemakaian tercatat. PIN ini tidak berlaku untuk akun admin.</p>
-          <p>{c?.pinCadanganHash ? "PIN cadangan sudah diganti dari bawaan." : <>Saat ini masih PIN bawaan <b>67890</b>. Segera ganti, karena PIN bawaan mudah ditebak.</>}</p>
-        </div>
-        <form action={pinCadanganAction} className="space-y-3">
-          <div><label className="label" htmlFor="pin">PIN cadangan baru (5-6 angka)</label><PinInput id="pin" name="pin" autoComplete="new-password" /></div>
-          <div><label className="label" htmlFor="pin2">Ulangi PIN cadangan</label><PinInput id="pin2" name="pin2" autoComplete="new-password" /></div>
-          <Kirim className="btn w-full">Ganti PIN cadangan</Kirim>
-        </form>
-      </section>
     </>
   );
 }

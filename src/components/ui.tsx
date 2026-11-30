@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Ikon } from "./icons";
 import { Ikon3D, type NamaIkon3D } from "./ikon3d";
 
-export type SP = Promise<{ err?: string; msg?: string; anak?: string }>;
+export type SP = Promise<{ err?: string; msg?: string; anak?: string; buka?: string; status?: string }>;
 
 export function Flash({ err, msg }: { err?: string; msg?: string }) {
   if (!err && !msg) return null;

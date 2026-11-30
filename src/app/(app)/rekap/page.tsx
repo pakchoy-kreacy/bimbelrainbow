@@ -1,0 +1,81 @@
+import { getDb } from "@/db";
+import { hariIni, rekap } from "@/lib/data";
+import { requireUser } from "@/lib/session";
+import { Flash, Title, periodeIndo, rupiah } from "@/components/ui";
+import { Kirim } from "@/components/kirim";
+import { Ikon } from "@/components/icons";
+
+type SP = Promise<{ bulan?: string; kelas?: string; err?: string }>;
+const SPP = { belum: ["Belum bayar", "bg-pink-soft text-pink"], menunggu: ["Menunggu cek", "bg-sun-soft text-[#8a5a00]"], lunas: ["Lunas", "bg-mint-soft text-mint"] } as const;
+
+export default async function Rekap({ searchParams }: { searchParams: SP }) {
+  const u = await requireUser("tutor", "admin");
+  const sp = await searchParams;
+  const bulan = /^\d{4}-\d{2}$/.test(sp.bulan ?? "") ? sp.bulan! : hariIni().slice(0, 7);
+  const kelasId = Number(sp.kelas) || null;
+  const { baris, kelas, spp } = await rekap(getDb(), u, { bulan, kelasId });
+  const adaAbsen = baris.filter((b) => b.persenHadir !== null);
+  const rataHadir = adaAbsen.length ? Math.round(adaAbsen.reduce((x, b) => x + (b.persenHadir ?? 0), 0) / adaAbsen.length) : null;
+  const perhatian = baris.filter((b) => b.alfa >= 2 || (b.rataNilai !== null && b.rataNilai < 70));
+  const unduh = `/api/rekap?${new URLSearchParams({ bulan, ...(kelasId ? { kelas: String(kelasId) } : {}) })}`;
+
+  return (
+    <>
+      <Title ikon="grafik">Rekap {periodeIndo(bulan)}</Title>
+      <Flash err={sp.err} />
+      <form className="card grid grid-cols-2 gap-2 p-4">
+        <div><label className="label text-sm" htmlFor="bulan">Bulan</label><input id="bulan" name="bulan" type="month" defaultValue={bulan} className="input" /></div>
+        <div><label className="label text-sm" htmlFor="kelas">Kelas</label>
+          <select id="kelas" name="kelas" defaultValue={kelasId ?? 0} className="input">
+            <option value={0}>Semua kelas{u.role === "tutor" ? " saya" : ""}</option>
+            {kelas.map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}
+          </select></div>
+        <Kirim className="btn btn-soft col-span-2">Tampilkan</Kirim>
+      </form>
+
+      <section className="grid grid-cols-3 gap-2 text-center">
+        <div className="card p-3"><div className="text-2xl font-black text-primary">{baris.length}</div><div className="text-xs font-bold text-muted">Murid</div></div>
+        <div className="card p-3"><div className="text-2xl font-black text-primary">{rataHadir === null ? "-" : `${rataHadir}%`}</div><div className="text-xs font-bold text-muted">Rata-rata hadir</div></div>
+        <div className="card p-3"><div className={`text-2xl font-black ${perhatian.length ? "text-pink" : "text-mint"}`}>{perhatian.length}</div><div className="text-xs font-bold text-muted">Perlu perhatian</div></div>
+      </section>
+
+      {spp && (
+        <section className="card space-y-2 p-4">
+          <h2 className="font-black">Administrasi SPP {periodeIndo(bulan)}</h2>
+          {spp.jumlahTagihan === 0 ? <p className="text-sm font-semibold text-muted">Belum ada tagihan untuk bulan ini. Buat di menu SPP.</p> : (
+            <div className="grid grid-cols-3 gap-2 text-center text-sm font-bold">
+              <div className="rounded-2xl bg-mint-soft p-2"><b className="block text-xl text-mint">{spp.lunas}</b>Lunas</div>
+              <div className="rounded-2xl bg-sun-soft p-2"><b className="block text-xl text-[#8a5a00]">{spp.menunggu}</b>Menunggu cek</div>
+              <div className="rounded-2xl bg-pink-soft p-2"><b className="block text-xl text-pink">{spp.belum}</b>Belum bayar</div>
+              <p className="col-span-3 text-left text-muted">Masuk {rupiah(spp.nominalLunas)} · belum masuk {rupiah(spp.nominalBelum)}</p>
+            </div>
+          )}
+        </section>
+      )}
+
+      <a href={unduh} className="btn w-full"><Ikon n="unduh" /> Unduh rekap Excel</a>
+
+      {baris.length === 0 && <p className="card p-4 font-semibold text-muted">Belum ada murid di kelas yang dipilih.</p>}
+      <ul className="space-y-2">
+        {baris.map((b) => (
+          <li key={`${b.muridId}-${b.kelas}`} className="card space-y-2 p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="font-black">{b.murid}</div>
+                <div className="text-xs font-bold text-muted">{b.kelas} · {b.level ?? "tanpa level"}</div>
+              </div>
+              {b.spp !== undefined && (b.spp ? <span className={`rounded-full px-2.5 py-1 text-xs font-black ${SPP[b.spp][1]}`}>{SPP[b.spp][0]}</span>
+                : <span className="text-xs font-bold text-muted">Tanpa tagihan</span>)}
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-center text-xs font-bold text-muted">
+              <div className="rounded-xl bg-bg p-2"><b className="block text-base text-ink">{b.modulSelesai}/{b.modulTotal}</b>modul</div>
+              <div className="rounded-xl bg-bg p-2"><b className={`block text-base ${b.rataNilai !== null && b.rataNilai < 70 ? "text-pink" : "text-ink"}`}>{b.rataNilai ?? "-"}</b>rata nilai ({b.jumlahTes} tes)</div>
+              <div className="rounded-xl bg-bg p-2"><b className={`block text-base ${b.alfa >= 2 ? "text-pink" : "text-ink"}`}>{b.persenHadir === null ? "-" : `${b.persenHadir}%`}</b>hadir</div>
+            </div>
+            <p className="text-xs font-bold text-muted">Hadir {b.hadir} · izin {b.izin} · sakit {b.sakit} · alfa {b.alfa}</p>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}

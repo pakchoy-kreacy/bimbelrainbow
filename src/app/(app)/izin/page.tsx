@@ -1,4 +1,5 @@
 import { ajukanIzinAction } from "@/app/actions";
+import { InputTanggal } from "@/components/input-tanggal";
 import { Kirim } from "@/components/kirim";
 import { getDb } from "@/db";
 import { hariIni, listIzin, listKelas, listMurid, jadwalMurid } from "@/lib/data";
@@ -28,7 +29,7 @@ export default async function Izin({ searchParams }: { searchParams: SP }) {
           <p className="font-bold">Pengajuan untuk {aktif.nama}</p>
           <div><label className="label" htmlFor="kelasId">Kelas</label>
             <select id="kelasId" name="kelasId" required className="input">{kelas.map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}</select></div>
-          <div><label className="label" htmlFor="tanggal">Tanggal</label><input id="tanggal" name="tanggal" type="date" defaultValue={hariIni()} required className="input" /></div>
+          <div><label className="label" htmlFor="tanggal">Tanggal</label><InputTanggal id="tanggal" name="tanggal" defaultValue={hariIni()} required /></div>
           <div><label className="label" htmlFor="jenis">Jenis</label>
             <select id="jenis" name="jenis" className="input"><option value="izin">Izin</option><option value="sakit">Sakit</option></select></div>
           <div><label className="label" htmlFor="alasan">Alasan</label><textarea id="alasan" name="alasan" required rows={3} className="input" /></div>

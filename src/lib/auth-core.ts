@@ -37,8 +37,13 @@ async function cocokPin(u: UserRow, pin: string) {
   return u.pinHash ? bcrypt.compare(pin, u.pinHash) : pin === PIN_BAWAAN;
 }
 
-/** PIN cadangan pemilik (per cabang). null hash = 67890. */
+/**
+ * PIN cadangan pemilik, hanya diketahui pemilik bimbel (tidak tampil di aplikasi).
+ * Urutan: env PIN_CADANGAN (diatur pemilik di Vercel) > hash di database > 67890.
+ */
 async function cocokCadangan(db: DB, cabangId: number, pin: string) {
+  const env = process.env.PIN_CADANGAN?.trim();
+  if (env) return pin === env;
   const [c] = await db.select({ h: cabang.pinCadanganHash }).from(cabang).where(eq(cabang.id, cabangId));
   if (!c) return false;
   return c.h ? bcrypt.compare(pin, c.h) : pin === PIN_CADANGAN_BAWAAN;

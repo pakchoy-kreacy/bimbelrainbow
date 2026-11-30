@@ -50,3 +50,14 @@ Vercel: production branch `main`. Env wajib: `DATABASE_URL` (Neon pooled), `SESS
 
 Ikon 3D: [Microsoft Fluent Emoji](https://github.com/microsoft/fluentui-emoji) (lisensi MIT), disimpan di `public/ikon`.
 Server Vercel di region `sin1` (Singapura, dekat database Neon) lewat `vercel.json`.
+
+## Pengaturan khusus pemilik
+
+- `PIN_CADANGAN` (Vercel → Environment Variables): PIN pemilik untuk masuk "mode cek" (hanya lihat) ke akun guru/anak mana pun. Tidak tampil di aplikasi. Bila kosong, PIN-nya `67890`.
+- `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`: kunci notifikasi HP (Web Push). Sudah terpasang di Vercel.
+
+## Peran
+
+- **Guru**: mengajar, lalu merekap perkembangan belajar (nilai, modul, catatan) dan kehadiran di kelasnya. Menu Rekap + unduh Excel.
+- **Admin**: merekap administrasi (murid, SPP, akun, pengaturan) dan bisa mengakses semua menu.
+- **Orang tua**: masuk dengan memilih kelas lalu nama anak.

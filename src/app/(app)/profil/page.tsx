@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { AktifkanNotif } from "@/components/aktifkan-notif";
+import { vapidPublik } from "@/lib/push";
 import { Kirim } from "@/components/kirim";
 import { keluarAction } from "@/app/actions";
 import { getDb } from "@/db";
@@ -9,20 +11,31 @@ import { InstallButton } from "@/components/install-button";
 import { Ikon3D, type NamaIkon3D } from "@/components/ikon3d";
 
 const ROLE = { ortu: "Orang tua", tutor: "Guru", admin: "Admin" } as const;
+const TUGAS = {
+  ortu: "Memantau perkembangan anak, izin, dan SPP.",
+  tutor: "Mengajar, lalu merekap perkembangan belajar dan kehadiran murid.",
+  admin: "Merekap administrasi (murid, SPP, akun) dan bisa mengakses semua menu.",
+} as const;
 type Menu = { href: string; t: string; d: string; i: NamaIkon3D };
 
 const MENU_ADMIN: Menu[] = [
-  { href: "/admin/pengaturan", t: "Pengaturan", d: "QRIS, profil bimbel, PIN cadangan", i: "kunci" },
+  { href: "/rekap", t: "Rekap bulanan", d: "Kehadiran, perkembangan, SPP; unduh Excel", i: "grafik" },
+  { href: "/admin/pengaturan", t: "Pengaturan", d: "QRIS dan profil bimbel", i: "kunci" },
   { href: "/admin/akun", t: "Akun & PIN", d: "Tambah guru/admin, reset PIN lupa", i: "orang" },
   { href: "/admin/verifikasi", t: "Verifikasi bayar", d: "Cek bukti transfer orang tua", i: "centang" },
   { href: "/persetujuan", t: "Izin / sakit", d: "Pengajuan yang menunggu", i: "sakit" },
   { href: "/pengumuman", t: "Pengumuman", d: "Kirim info ke orang tua", i: "toa" },
+  { href: "/activity", t: "Activity Time", d: "Kegiatan harian dan acara", i: "palet" },
+  { href: "/galeri", t: "Galeri", d: "Foto kegiatan untuk orang tua", i: "kamera" },
   { href: "/panduan", t: "Panduan", d: "Cara pakai aplikasi", i: "buku" },
 ];
 const MENU_TUTOR: Menu[] = [
   { href: "/tutor", t: "Kelas saya", d: "Isi absen, nilai, modul, catatan", i: "sekolah" },
+  { href: "/rekap", t: "Rekap bulanan", d: "Perkembangan & kehadiran; unduh Excel", i: "grafik" },
   { href: "/persetujuan", t: "Izin / sakit", d: "Setujui pengajuan orang tua", i: "sakit" },
   { href: "/pengumuman", t: "Pengumuman", d: "Kirim info ke kelas", i: "toa" },
+  { href: "/activity", t: "Activity Time", d: "Kegiatan kelas", i: "palet" },
+  { href: "/galeri", t: "Galeri", d: "Unggah foto kegiatan", i: "kamera" },
   { href: "/panduan", t: "Panduan", d: "Cara pakai aplikasi", i: "buku" },
 ];
 
@@ -37,7 +50,7 @@ export default async function Profil() {
       <Title ikon={u.role === "admin" ? "lainnya" : "orang"}>{u.role === "admin" ? "Menu lainnya" : "Profil"}</Title>
       <div className="card flex items-center gap-4 p-5">
         <span className="grid h-14 w-14 place-items-center rounded-2xl bg-primary text-2xl font-black text-white">{u.nama.charAt(0).toUpperCase()}</span>
-        <div><div className="text-xl font-black">{u.nama}</div><div className="font-bold text-muted">{ROLE[u.role]} · {cab?.nama}</div></div>
+        <div><div className="text-xl font-black">{u.nama}</div><div className="font-bold text-muted">{ROLE[u.role]} · {cab?.nama}</div><div className="text-sm font-semibold text-muted">{TUGAS[u.role]}</div></div>
       </div>
 
       {menu.length > 0 && (
@@ -67,6 +80,7 @@ export default async function Profil() {
         <a href={waAdmin} target="_blank" rel="noopener noreferrer" className="btn btn-soft w-full">Hubungi admin bimbel (WhatsApp)</a>
       )}
       <InstallButton />
+      {!u.intip && <AktifkanNotif kunciPublik={vapidPublik()} />}
       {!u.intip && <Link href="/ganti-pin" className="btn btn-soft w-full">Ganti PIN saya</Link>}
       <form action={keluarAction}><Kirim className="btn btn-warn w-full">Keluar</Kirim></form>
     </>

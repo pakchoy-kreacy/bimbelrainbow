@@ -1,7 +1,7 @@
 import "server-only";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { get, put } from "@vercel/blob";
+import { del, get, put } from "@vercel/blob";
 
 /**
  * Penyimpanan bukti bayar. Produksi (Vercel): Vercel Blob privat bila BLOB_READ_WRITE_TOKEN ada.
@@ -54,5 +54,14 @@ export async function bacaFile(kunci: string): Promise<{ body: BodyInit; content
     return { body: new Uint8Array(await readFile(path.join(process.cwd(), "storage", kunci))) };
   } catch {
     return null;
+  }
+}
+
+export async function hapusFile(kunci: string) {
+  try {
+    if (useBlob()) await del(kunci);
+    else await rm(path.join(process.cwd(), "storage", kunci), { force: true });
+  } catch {
+    // File yang sudah tidak ada tidak perlu dilaporkan.
   }
 }

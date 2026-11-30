@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { AktifkanNotif } from "@/components/aktifkan-notif";
+import { vapidPublik } from "@/lib/push";
 import { getDb } from "@/db";
 import { notifikasi } from "@/lib/data";
 import { requireUser } from "@/lib/session";
@@ -11,6 +13,7 @@ export default async function Notifikasi() {
   return (
     <>
       <Title ikon="bel">Notifikasi</Title>
+      {!u.intip && <AktifkanNotif kunciPublik={vapidPublik()} />}
       {daftar.length === 0 && (
         <div className="card p-6 text-center">
           <Ikon3D n="pesta" size={64} className="mx-auto" />

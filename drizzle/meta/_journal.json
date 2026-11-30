@@ -22,6 +22,13 @@
       "when": 1796022358257,
       "tag": "0002_old_wild_pack",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796024155186,
+      "tag": "0003_rich_the_liberteens",
+      "breakpoints": true
     }
   ]
 }

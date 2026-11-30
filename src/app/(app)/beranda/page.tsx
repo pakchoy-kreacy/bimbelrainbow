@@ -40,8 +40,8 @@ export default async function Beranda({ searchParams }: { searchParams: SP }) {
     { href: `/spp${q}`, t: "Bayar SPP", i: "uang", tile: "bg-pink-soft", catatan: belum.length ? `${belum.length} belum dibayar` : undefined },
     { href: "/pengumuman", t: "Pengumuman", i: "toa", tile: "bg-primary-soft", catatan: infoBaru ? `${infoBaru} info baru` : undefined },
     { href: `/pesan${q}`, t: "Chat tutor", i: "chat", tile: "bg-mint-soft" },
-    { t: "Galeri kegiatan", i: "kamera", tile: "bg-[#efeafd]", catatan: "Segera hadir" },
-    { t: "Activity Time", i: "palet", tile: "bg-sun-soft", catatan: "Segera hadir" },
+    { href: "/galeri", t: "Galeri kegiatan", i: "kamera", tile: "bg-[#efeafd]" },
+    { href: "/activity", t: "Activity Time", i: "palet", tile: "bg-sun-soft" },
   ];
 
   return (

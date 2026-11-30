@@ -8,7 +8,7 @@ import type { DB } from "@/db";
 import {
   absensi, catatanTutor, jadwal, kelas, kelasMurid, kemajuanModul, levels, logAudit,
   modul, murid, pembayaran, pengajuanIzin, pengumuman, pengumumanDibaca, tagihan,
-  tesNilai, users,
+  tesNilai, users, kegiatan, galeriFoto,
 } from "@/db/schema";
 import { hashPin, normalisasiHp, normalNama, validPin, type SessionUser } from "./auth-core";
 
@@ -266,6 +266,7 @@ export async function putuskanIzin(db: DB, u: SessionUser, id: number, setuju: b
     });
   }
   await audit(db, u, setuju ? "setujui_izin" : "tolak_izin", "pengajuan_izin", id);
+  return { muridId: p.muridId, jenis: p.jenis, tanggal: p.tanggal };
 }
 
 // ---------- F6 SPP ----------
@@ -345,6 +346,8 @@ export async function verifikasiPembayaran(db: DB, u: SessionUser, pembayaranId:
   await db.update(tagihan).set({ status: setuju ? "lunas" : "belum", updatedAt: new Date() })
     .where(eq(tagihan.id, p.tagihanId));
   await audit(db, u, setuju ? "verifikasi_lunas" : "tolak_bukti", "pembayaran", p.id, { catatan });
+  const [t] = await db.select({ muridId: tagihan.muridId, periode: tagihan.periode }).from(tagihan).where(eq(tagihan.id, p.tagihanId));
+  return t;
 }
 
 /** Pembayaran tunai/transfer yang dicatat admin langsung sebagai lunas. */
@@ -914,8 +917,177 @@ export async function notifikasi(db: DB, u: SessionUser): Promise<Notif[]> {
       out.push({ judul: `SPP ${t.murid} belum dibayar`, isi: `Periode ${t.periode}, jatuh tempo ${t.jatuhTempo}`, href: `/spp?anak=${t.muridId}`, ikon: "uang", waktu: null, baru: true });
     }
   }
+  if (u.role === "ortu") {
+    const tigaHari = new Date(Date.now() - 3 * 864e5);
+    for (const k of (await listKegiatan(db, u)).filter((x) => x.createdAt > tigaHari && x.tanggal >= hariIni())) {
+      out.push({ judul: `${k.jenis === "acara" ? "Acara" : "Kegiatan"}: ${k.judul}`, isi: `${k.tanggal}${k.jam ? ` pukul ${k.jam}` : ""}${k.kelas ? ` · ${k.kelas}` : ""}`, href: "/activity", ikon: "palet", waktu: k.createdAt, baru: true });
+    }
+  }
   for (const p of (await listPengumuman(db, u)).filter((x) => !x.dibaca)) {
     out.push({ judul: p.judul, isi: p.isi, href: "/pengumuman", ikon: "toa", waktu: p.createdAt, baru: true });
   }
   return out.sort((a, b) => (b.waktu?.getTime() ?? 0) - (a.waktu?.getTime() ?? 0));
+}
+
+// ---------- Rekap (guru: kelasnya; admin: semua + SPP) ----------
+
+export type BarisRekap = {
+  muridId: number; murid: string; kelas: string; level: string | null;
+  modulSelesai: number; modulTotal: number; rataNilai: number | null; jumlahTes: number;
+  hadir: number; izin: number; sakit: number; alfa: number; persenHadir: number | null;
+  spp?: "belum" | "menunggu" | "lunas" | null;
+};
+
+const awalBulanBerikut = (bulan: string) => {
+  const [th, bl] = bulan.split("-").map(Number);
+  return bl === 12 ? `${th + 1}-01-01` : `${th}-${String(bl + 1).padStart(2, "0")}-01`;
+};
+
+/** Rekap perkembangan & kehadiran per murid untuk satu bulan (YYYY-MM). */
+export async function rekap(db: DB, u: SessionUser, p: { bulan: string; kelasId?: number | null }) {
+  butuhPeran(u, "tutor", "admin");
+  if (!/^\d{4}-\d{2}$/.test(p.bulan)) throw new RuleError("Bulan tidak valid.");
+  const kelasBoleh = await listKelas(db, u);
+  const kelasDipilih = p.kelasId ? kelasBoleh.filter((k) => k.id === p.kelasId) : kelasBoleh;
+  if (p.kelasId && !kelasDipilih.length) throw new AccessError("Kelas tidak ditemukan.");
+  const ids = kelasDipilih.map((k) => k.id);
+  if (!ids.length) return { baris: [] as BarisRekap[], kelas: kelasBoleh, spp: null };
+  const anggota = await db.select({ muridId: murid.id, murid: murid.nama, kelasId: kelasMurid.kelasId, levelId: murid.levelId })
+    .from(kelasMurid).innerJoin(murid, eq(murid.id, kelasMurid.muridId))
+    .where(and(inArray(kelasMurid.kelasId, ids), eq(murid.aktif, true))).orderBy(asc(murid.nama));
+  const muridIds = [...new Set(anggota.map((a) => a.muridId))];
+  const awal = `${p.bulan}-01`, akhir = awalBulanBerikut(p.bulan);
+  const [lv, mods, selesai, nilai, abs, tg] = muridIds.length ? await Promise.all([
+    daftarLevel(db, u),
+    db.select().from(modul).where(eq(modul.cabangId, u.cabangId)),
+    db.select({ muridId: kemajuanModul.muridId, modulId: kemajuanModul.modulId }).from(kemajuanModul).where(inArray(kemajuanModul.muridId, muridIds)),
+    db.select({ muridId: tesNilai.muridId, nilai: tesNilai.nilai }).from(tesNilai)
+      .where(and(inArray(tesNilai.muridId, muridIds), gte(tesNilai.tanggal, awal), lt(tesNilai.tanggal, akhir))),
+    db.select({ muridId: absensi.muridId, kelasId: absensi.kelasId, status: absensi.status }).from(absensi)
+      .where(and(inArray(absensi.muridId, muridIds), inArray(absensi.kelasId, ids), gte(absensi.tanggal, awal), lt(absensi.tanggal, akhir))),
+    u.role === "admin"
+      ? db.select({ muridId: tagihan.muridId, status: tagihan.status, jumlah: tagihan.jumlah }).from(tagihan)
+        .where(and(eq(tagihan.cabangId, u.cabangId), eq(tagihan.periode, p.bulan)))
+      : Promise.resolve([] as { muridId: number; status: "belum" | "menunggu" | "lunas"; jumlah: number }[]),
+  ]) : [[], [], [], [], [], []];
+  const namaKelas = new Map(kelasBoleh.map((k) => [k.id, k.nama]));
+  const namaLevel = new Map(lv.map((l) => [l.id, l.nama]));
+  const baris: BarisRekap[] = anggota.map((a) => {
+    const modLv = mods.filter((m) => m.levelId === a.levelId);
+    const sel = new Set(selesai.filter((x) => x.muridId === a.muridId).map((x) => x.modulId));
+    const nl = nilai.filter((x) => x.muridId === a.muridId).map((x) => x.nilai);
+    const ab = abs.filter((x) => x.muridId === a.muridId && x.kelasId === a.kelasId);
+    const n = (s: string) => ab.filter((x) => x.status === s).length;
+    const hadir = n("hadir"), alfa = n("alfa");
+    return {
+      muridId: a.muridId, murid: a.murid, kelas: namaKelas.get(a.kelasId) ?? "", level: a.levelId ? namaLevel.get(a.levelId) ?? null : null,
+      modulSelesai: modLv.filter((m) => sel.has(m.id)).length, modulTotal: modLv.length,
+      rataNilai: nl.length ? Math.round(nl.reduce((x, y) => x + y, 0) / nl.length) : null, jumlahTes: nl.length,
+      hadir, izin: n("izin"), sakit: n("sakit"), alfa, persenHadir: hadir + alfa ? Math.round((hadir / (hadir + alfa)) * 100) : null,
+      spp: u.role === "admin" ? (tg.find((t) => t.muridId === a.muridId)?.status ?? null) : undefined,
+    };
+  });
+  const spp = u.role === "admin" ? {
+    jumlahTagihan: tg.length,
+    lunas: tg.filter((t) => t.status === "lunas").length,
+    menunggu: tg.filter((t) => t.status === "menunggu").length,
+    belum: tg.filter((t) => t.status === "belum").length,
+    nominalLunas: tg.filter((t) => t.status === "lunas").reduce((x, t) => x + t.jumlah, 0),
+    nominalBelum: tg.filter((t) => t.status !== "lunas").reduce((x, t) => x + t.jumlah, 0),
+  } : null;
+  return { baris, kelas: kelasBoleh, spp };
+}
+
+// ---------- Activity Time (kegiatan) ----------
+
+/** Kelas yang boleh dilihat pengguna (null = kegiatan umum, selalu terlihat). */
+async function kelasTerlihat(db: DB, u: SessionUser) {
+  return (await listKelas(db, u)).map((k) => k.id);
+}
+
+export async function listKegiatan(db: DB, u: SessionUser) {
+  const cond: SQL[] = [eq(kegiatan.cabangId, u.cabangId)];
+  if (u.role !== "admin") {
+    const ids = await kelasTerlihat(db, u);
+    cond.push(ids.length ? sql`(${kegiatan.kelasId} is null or ${inArray(kegiatan.kelasId, ids)})` : sql`${kegiatan.kelasId} is null`);
+  }
+  return db.select({
+    id: kegiatan.id, judul: kegiatan.judul, jenis: kegiatan.jenis, tanggal: kegiatan.tanggal, jam: kegiatan.jam,
+    deskripsi: kegiatan.deskripsi, kelasId: kegiatan.kelasId, kelas: kelas.nama, pembuat: users.nama, pembuatId: kegiatan.pembuatId,
+    createdAt: kegiatan.createdAt,
+    jumlahFoto: sql<number>`(select count(*)::int from ${galeriFoto} where ${galeriFoto.kegiatanId} = ${kegiatan.id})`,
+  }).from(kegiatan).innerJoin(users, eq(users.id, kegiatan.pembuatId)).leftJoin(kelas, eq(kelas.id, kegiatan.kelasId))
+    .where(and(...cond)).orderBy(desc(kegiatan.tanggal), desc(kegiatan.id));
+}
+
+export async function buatKegiatan(
+  db: DB, u: SessionUser,
+  p: { judul: string; jenis: "harian" | "acara"; tanggal: string; jam?: string | null; deskripsi?: string | null; kelasId?: number | null },
+) {
+  butuhPeran(u, "tutor", "admin");
+  const judul = normalNama(p.judul);
+  if (!judul) throw new RuleError("Judul kegiatan wajib diisi.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(p.tanggal)) throw new RuleError("Pilih tanggal kegiatan.");
+  if (p.jam && !/^([01]\d|2[0-3]):[0-5]\d$/.test(p.jam)) throw new RuleError("Jam harus format JJ:MM.");
+  if (u.role === "tutor" && !p.kelasId) throw new AccessError("Guru membuat kegiatan untuk kelasnya sendiri.");
+  if (p.kelasId) await kelasKelolaan(db, u, p.kelasId);
+  const [row] = await db.insert(kegiatan).values({
+    cabangId: u.cabangId, judul, jenis: p.jenis, tanggal: p.tanggal, jam: p.jam || null,
+    deskripsi: p.deskripsi?.trim() || null, kelasId: p.kelasId ?? null, pembuatId: u.id,
+  }).returning({ id: kegiatan.id });
+  await audit(db, u, "buat_kegiatan", "kegiatan", row.id);
+  return row.id;
+}
+
+export async function hapusKegiatan(db: DB, u: SessionUser, id: number) {
+  butuhPeran(u, "tutor", "admin");
+  const [k] = await db.select().from(kegiatan).where(and(eq(kegiatan.id, id), eq(kegiatan.cabangId, u.cabangId)));
+  if (!k) throw new AccessError("Kegiatan tidak ditemukan.");
+  if (u.role === "tutor" && k.pembuatId !== u.id) throw new AccessError("Hanya pembuat atau admin yang bisa menghapus.");
+  await db.update(galeriFoto).set({ kegiatanId: null }).where(eq(galeriFoto.kegiatanId, id));
+  await db.delete(kegiatan).where(eq(kegiatan.id, id));
+  await audit(db, u, "hapus_kegiatan", "kegiatan", id);
+}
+
+// ---------- Galeri kegiatan ----------
+
+/** Semua orang tua di cabang boleh melihat galeri (sesuai brief klien); hanya pengguna yang sudah masuk. */
+export async function listFoto(db: DB, u: SessionUser, kegiatanId?: number | null) {
+  const cond: SQL[] = [eq(galeriFoto.cabangId, u.cabangId)];
+  if (kegiatanId) cond.push(eq(galeriFoto.kegiatanId, kegiatanId));
+  return db.select({
+    id: galeriFoto.id, keterangan: galeriFoto.keterangan, kegiatanId: galeriFoto.kegiatanId, kegiatan: kegiatan.judul,
+    pembuatId: galeriFoto.pembuatId, pembuat: users.nama, createdAt: galeriFoto.createdAt,
+  }).from(galeriFoto).innerJoin(users, eq(users.id, galeriFoto.pembuatId)).leftJoin(kegiatan, eq(kegiatan.id, galeriFoto.kegiatanId))
+    .where(and(...cond)).orderBy(desc(galeriFoto.createdAt), desc(galeriFoto.id));
+}
+
+export async function simpanFoto(db: DB, u: SessionUser, p: { fileKey: string; keterangan?: string | null; kegiatanId?: number | null }) {
+  butuhPeran(u, "tutor", "admin");
+  if (p.kegiatanId) {
+    const [k] = await db.select().from(kegiatan).where(and(eq(kegiatan.id, p.kegiatanId), eq(kegiatan.cabangId, u.cabangId)));
+    if (!k) throw new AccessError("Kegiatan tidak ditemukan.");
+  }
+  const [row] = await db.insert(galeriFoto).values({
+    cabangId: u.cabangId, fileKey: p.fileKey, keterangan: p.keterangan?.trim() || null, kegiatanId: p.kegiatanId ?? null, pembuatId: u.id,
+  }).returning({ id: galeriFoto.id });
+  await audit(db, u, "unggah_foto", "galeri_foto", row.id);
+  return row.id;
+}
+
+export async function hapusFoto(db: DB, u: SessionUser, id: number) {
+  butuhPeran(u, "tutor", "admin");
+  const [f] = await db.select().from(galeriFoto).where(and(eq(galeriFoto.id, id), eq(galeriFoto.cabangId, u.cabangId)));
+  if (!f) throw new AccessError("Foto tidak ditemukan.");
+  if (u.role === "tutor" && f.pembuatId !== u.id) throw new AccessError("Hanya pengunggah atau admin yang bisa menghapus.");
+  await db.delete(galeriFoto).where(eq(galeriFoto.id, id));
+  await audit(db, u, "hapus_foto", "galeri_foto", id);
+  return f.fileKey;
+}
+
+/** Kunci file foto bila pengguna boleh melihatnya (pengguna yang sudah masuk di cabang yang sama). */
+export async function fileFoto(db: DB, u: SessionUser, id: number) {
+  const [f] = await db.select({ key: galeriFoto.fileKey }).from(galeriFoto)
+    .where(and(eq(galeriFoto.id, id), eq(galeriFoto.cabangId, u.cabangId)));
+  return f?.key ?? null;
 }

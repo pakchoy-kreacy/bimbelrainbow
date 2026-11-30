@@ -1,16 +1,21 @@
 import { buatTagihanAction, lunasManualAction } from "@/app/actions";
+import { InputTanggal } from "@/components/input-tanggal";
 import { Kirim } from "@/components/kirim";
 import { getDb } from "@/db";
 import { hariIni, listTagihan } from "@/lib/data";
 import { requireUser } from "@/lib/session";
-import { Flash, Title, rupiah, type SP , periodeIndo } from "@/components/ui";
+import Link from "next/link";
+import { Flash, Title, rupiah, type SP, periodeIndo } from "@/components/ui";
 
 const LABEL = { belum: "Belum bayar", menunggu: "Menunggu verifikasi", lunas: "Lunas" } as const;
 
 export default async function TagihanAdmin({ searchParams }: { searchParams: SP }) {
   const u = await requireUser("admin");
   const sp = await searchParams;
-  const daftar = await listTagihan(getDb(), u);
+  const semua = await listTagihan(getDb(), u);
+  const status = sp.status === "belum" || sp.status === "menunggu" || sp.status === "lunas" ? sp.status : "";
+  const daftar = status ? semua.filter((t) => t.status === status) : semua;
+  const hitung = (s: string) => semua.filter((t) => t.status === s).length;
   const bulan = hariIni().slice(0, 7);
   return (
     <>
@@ -20,9 +25,16 @@ export default async function TagihanAdmin({ searchParams }: { searchParams: SP 
         <h2 className="font-extrabold">Buat tagihan semua murid aktif</h2>
         <div><label className="label" htmlFor="periode">Periode</label><input id="periode" name="periode" type="month" defaultValue={bulan} required className="input" /></div>
         <div><label className="label" htmlFor="jumlah">Jumlah (Rp)</label><input id="jumlah" name="jumlah" type="number" min={1} step={1000} defaultValue={250000} required className="input" /></div>
-        <div><label className="label" htmlFor="jatuhTempo">Jatuh tempo</label><input id="jatuhTempo" name="jatuhTempo" type="date" defaultValue={`${bulan}-10`} required className="input" /></div>
+        <div><label className="label" htmlFor="jatuhTempo">Jatuh tempo</label><InputTanggal id="jatuhTempo" name="jatuhTempo" defaultValue={`${bulan}-10`} required /></div>
         <Kirim className="btn w-full">Buat tagihan</Kirim>
       </form>
+      <div className="flex flex-wrap gap-2" aria-label="Saring status">
+        {([["", `Semua (${semua.length})`], ["belum", `Belum bayar (${hitung("belum")})`], ["menunggu", `Menunggu cek (${hitung("menunggu")})`], ["lunas", `Lunas (${hitung("lunas")})`]] as const).map(([v, t]) => (
+          <Link key={v} href={v ? `/admin/tagihan?status=${v}` : "/admin/tagihan"} aria-current={status === v ? "true" : undefined}
+            className={`btn btn-sm ${status === v ? "" : "btn-soft"}`}>{t}</Link>
+        ))}
+      </div>
+      {daftar.length === 0 && <p className="card p-4 font-semibold text-muted">{semua.length ? "Tidak ada tagihan dengan status ini." : "Belum ada tagihan. Buat tagihan bulan ini di atas."}</p>}
       <ul className="space-y-2">
         {daftar.map((t) => (
           <li key={t.id} className="card flex items-center justify-between gap-2 p-4">

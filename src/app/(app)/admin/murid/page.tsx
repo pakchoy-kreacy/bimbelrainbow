@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { InputTanggal } from "@/components/input-tanggal";
 import { PilihFile } from "@/components/pilih-file";
 import { Kirim } from "@/components/kirim";
 import { arsipMuridAction, buatMuridAction, imporAction } from "@/app/actions";
@@ -43,7 +44,7 @@ export default async function MuridPage({ searchParams }: { searchParams: SP }) 
         <summary className="cursor-pointer text-lg font-black">Tambah satu murid</summary>
         <form action={buatMuridAction} className="mt-4 space-y-3">
           <div><label className="label" htmlFor="nama">Nama anak (dipakai orang tua untuk masuk)</label><input id="nama" name="nama" required className="input" /></div>
-          <div><label className="label" htmlFor="tglLahir">Tanggal lahir</label><input id="tglLahir" name="tglLahir" type="date" className="input" /></div>
+          <div><label className="label" htmlFor="tglLahir">Tanggal lahir</label><InputTanggal id="tglLahir" name="tglLahir" /></div>
           <div><label className="label" htmlFor="hp">No HP orang tua (opsional)</label><input id="hp" name="hp" type="tel" inputMode="tel" className="input" placeholder="08xxxxxxxxxx" /></div>
           <div><label className="label" htmlFor="kelasId">Kelas</label>
             <select id="kelasId" name="kelasId" className="input"><option value="0">Belum ada kelas</option>{kelas.map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}</select></div>

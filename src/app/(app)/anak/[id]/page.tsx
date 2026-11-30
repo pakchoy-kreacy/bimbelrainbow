@@ -37,9 +37,13 @@ export default async function Perkembangan({ params }: { params: Promise<{ id: s
       </div>
       <div className="card p-5">
         <h2 className="mb-2 font-extrabold">Modul level ini</h2>
-        <ul className="space-y-1">
-          {p.modul.map((m) => (
-            <li key={m.id} className="flex items-center gap-2"><span className={`grid h-6 w-6 place-items-center rounded-lg ${m.selesai ? "bg-mint-soft text-[#146c43]" : "bg-line text-transparent"}`} aria-hidden><svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><path d="m6 12.5 4 4 8-9" /></svg></span>{m.nama}<span className="sr-only">{m.selesai ? "selesai" : "belum"}</span></li>
+        <ul className="space-y-2">
+          {p.modul.map((m, i) => (
+            <li key={m.id} className="flex items-center gap-3 rounded-2xl bg-bg px-3 py-2">
+              <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-black ${m.selesai ? "bg-mint text-white" : "bg-line text-muted"}`}>{i + 1}</span>
+              <span className="flex-1 font-bold">{m.nama}</span>
+              <span className={`rounded-full px-2.5 py-0.5 text-xs font-black ${m.selesai ? "bg-mint-soft text-mint" : "bg-sun-soft text-[#8a5a00]"}`}>{m.selesai ? "Selesai" : "Belum"}</span>
+            </li>
           ))}
         </ul>
       </div>

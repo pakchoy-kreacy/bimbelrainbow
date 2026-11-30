@@ -357,3 +357,51 @@ describe("admin: level, modul, kelas, jadwal", () => {
     await expect(d.naikLevel(db, guru, s.murid[7].id, s.levels[1].id)).rejects.toThrow(d.AccessError);
   });
 });
+
+describe("rekap bulanan", () => {
+  it("guru hanya kelasnya; admin semua kelas + ringkasan SPP; angka kehadiran & nilai benar", async () => {
+    const guru = sess(s.tutors[0]);
+    const bulan = d.hariIni().slice(0, 7);
+    const tgl = `${bulan}-02`;
+    await d.simpanAbsensi(db, guru, s.kelas[0].id, tgl, [{ muridId: s.murid[2].id, status: "alfa" }]);
+    await d.simpanNilai(db, guru, { muridId: s.murid[2].id, judul: "Rekap", tanggal: tgl, nilai: 60 });
+    const r = await d.rekap(db, guru, { bulan });
+    expect(new Set(r.baris.map((b) => b.kelas))).toEqual(new Set([s.kelas[0].nama]));
+    const citra = r.baris.find((b) => b.muridId === s.murid[2].id)!;
+    expect(citra.alfa).toBeGreaterThanOrEqual(1);
+    expect(citra.jumlahTes).toBeGreaterThanOrEqual(1);
+    expect(r.spp).toBeNull();
+    expect(citra.spp).toBeUndefined();
+    await expect(d.rekap(db, guru, { bulan, kelasId: s.kelas[1].id })).rejects.toThrow(d.AccessError);
+    const ra = await d.rekap(db, sess(s.admin), { bulan });
+    expect(new Set(ra.baris.map((b) => b.kelas)).size).toBeGreaterThanOrEqual(3);
+    expect(ra.spp?.jumlahTagihan).toBeGreaterThan(0);
+    await expect(d.rekap(db, sess(s.ortus[0]), { bulan })).rejects.toThrow(d.AccessError);
+    await expect(d.rekap(db, guru, { bulan: "2026-1" })).rejects.toThrow(d.RuleError);
+  });
+});
+
+describe("Activity Time & galeri", () => {
+  it("kegiatan per kelas terlihat oleh ortu kelas itu saja; kegiatan umum terlihat semua", async () => {
+    const guru = sess(s.tutors[0]);
+    await expect(d.buatKegiatan(db, guru, { judul: "Umum", jenis: "acara", tanggal: "2026-12-20" })).rejects.toThrow(d.AccessError);
+    await expect(d.buatKegiatan(db, guru, { judul: "Lain", jenis: "harian", tanggal: "2026-12-20", kelasId: s.kelas[1].id })).rejects.toThrow(d.AccessError);
+    const kg = await d.buatKegiatan(db, guru, { judul: "Mewarnai", jenis: "harian", tanggal: "2026-12-20", jam: "15:30", kelasId: s.kelas[0].id });
+    await d.buatKegiatan(db, sess(s.admin), { judul: "Lomba 17-an", jenis: "acara", tanggal: "2027-08-17" });
+    const ortuKelas0 = sess(s.ortus[0]); // anak di kelas 0
+    const ortuKelas1 = sess(s.ortus[5]); // anak di kelas 1
+    expect((await d.listKegiatan(db, ortuKelas0)).map((k) => k.judul)).toEqual(expect.arrayContaining(["Mewarnai", "Lomba 17-an"]));
+    expect((await d.listKegiatan(db, ortuKelas1)).map((k) => k.judul)).not.toContain("Mewarnai");
+    await expect(d.buatKegiatan(db, ortuKelas0, { judul: "X", jenis: "harian", tanggal: "2026-12-20" })).rejects.toThrow(d.AccessError);
+
+    const foto = await d.simpanFoto(db, guru, { fileKey: "galeri/x.jpg", kegiatanId: kg, keterangan: "Seru" });
+    expect((await d.listFoto(db, ortuKelas1)).some((f) => f.id === foto)).toBe(true); // galeri untuk semua ortu cabang
+    expect(await d.fileFoto(db, ortuKelas0, foto)).toBe("galeri/x.jpg");
+    expect((await d.listKegiatan(db, guru)).find((k) => k.id === kg)?.jumlahFoto).toBe(1);
+    await expect(d.simpanFoto(db, ortuKelas0, { fileKey: "x" })).rejects.toThrow(d.AccessError);
+    await expect(d.hapusFoto(db, sess(s.tutors[1]), foto)).rejects.toThrow(d.AccessError); // bukan pengunggah
+    expect(await d.hapusFoto(db, sess(s.admin), foto)).toBe("galeri/x.jpg");
+    await expect(d.hapusKegiatan(db, sess(s.tutors[1]), kg)).rejects.toThrow(d.AccessError);
+    await d.hapusKegiatan(db, guru, kg);
+  });
+});

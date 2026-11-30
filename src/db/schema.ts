@@ -208,3 +208,40 @@ export const logAudit = pgTable("log_audit", {
   detail: jsonb("detail"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
+
+export const jenisKegiatan = pgEnum("jenis_kegiatan", ["harian", "acara"]);
+
+/** Activity Time: kegiatan harian dan acara bimbel. kelasId null = untuk semua kelas. */
+export const kegiatan = pgTable("kegiatan", {
+  id: serial("id").primaryKey(),
+  cabangId: integer("cabang_id").notNull().references(() => cabang.id),
+  judul: text("judul").notNull(),
+  jenis: jenisKegiatan("jenis").notNull(),
+  tanggal: date("tanggal").notNull(),
+  jam: text("jam"),
+  deskripsi: text("deskripsi"),
+  kelasId: integer("kelas_id").references(() => kelas.id),
+  pembuatId: integer("pembuat_id").notNull().references(() => users.id),
+  ...stamps,
+});
+
+/** Galeri kegiatan: foto disimpan privat, hanya bisa dilihat pengguna yang sudah masuk. */
+export const galeriFoto = pgTable("galeri_foto", {
+  id: serial("id").primaryKey(),
+  cabangId: integer("cabang_id").notNull().references(() => cabang.id),
+  kegiatanId: integer("kegiatan_id").references(() => kegiatan.id, { onDelete: "set null" }),
+  fileKey: text("file_key").notNull(),
+  keterangan: text("keterangan"),
+  pembuatId: integer("pembuat_id").notNull().references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+/** Langganan notifikasi push (Web Push) per perangkat. */
+export const pushLangganan = pgTable("push_langganan", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  endpoint: text("endpoint").notNull().unique(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});

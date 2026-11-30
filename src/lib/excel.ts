@@ -67,3 +67,21 @@ export async function templateExcel(): Promise<Buffer> {
     },
   ]).toBuffer();
 }
+
+/** Unduhan rekap bulanan sebagai .xlsx. */
+export async function rekapExcel(bulan: string, baris: import("./data").BarisRekap[], admin: boolean): Promise<Buffer> {
+  const judul = ["Nama anak", "Kelas", "Level", "Modul selesai", "Rata nilai", "Jumlah tes", "Hadir", "Izin", "Sakit", "Alfa", "% hadir", ...(admin ? ["SPP"] : [])];
+  const SPP = { belum: "Belum bayar", menunggu: "Menunggu cek", lunas: "Lunas" } as const;
+  return writeXlsxFile([
+    [{ value: `Rekap ${bulan}`, fontWeight: "bold" as const }],
+    judul.map((j) => ({ value: j, fontWeight: "bold" as const, backgroundColor: "#FFF2C7" })),
+    ...baris.map((r) => [
+      { value: r.murid }, { value: r.kelas }, { value: r.level ?? "" },
+      { value: `${r.modulSelesai}/${r.modulTotal}` }, r.rataNilai === null ? { value: "" } : { value: r.rataNilai, type: Number },
+      { value: r.jumlahTes, type: Number }, { value: r.hadir, type: Number }, { value: r.izin, type: Number },
+      { value: r.sakit, type: Number }, { value: r.alfa, type: Number },
+      r.persenHadir === null ? { value: "" } : { value: r.persenHadir, type: Number },
+      ...(admin ? [{ value: r.spp ? SPP[r.spp] : "Tidak ada tagihan" }] : []),
+    ]),
+  ], { columns: judul.map((_, i) => ({ width: i < 3 ? 24 : 12 })), sheet: "Rekap" }).toBuffer();
+}

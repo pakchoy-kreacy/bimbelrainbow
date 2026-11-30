@@ -3,11 +3,12 @@
 import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db";
-import { AuthError, aturPinCadangan, gantiPinSendiri, idAnakDariNama, loginOrtu, loginStaf, type SessionUser } from "@/lib/auth-core";
+import { AuthError, gantiPinSendiri, idAnakDariNama, loginOrtu, loginStaf, type SessionUser } from "@/lib/auth-core";
 import { bacaExcel } from "@/lib/excel";
 import * as d from "@/lib/data";
 import { endSession, homeFor, ingatAnak, requireUser, startSession } from "@/lib/session";
-import { simpanBukti, simpanFile } from "@/lib/storage";
+import { hapusFile, simpanBukti, simpanFile } from "@/lib/storage";
+import { idAdmin, idOrtu, idOrtuMurid, idTutorKelas, kirimPush } from "@/lib/push";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const num = (f: FormData, k: string) => Number(f.get(k));
@@ -90,7 +91,7 @@ export async function absensiAction(f: FormData) {
 
 export async function nilaiAction(f: FormData) {
   const kelasId = num(f, "kelasId");
-  await jalankan(`/tutor/kelas/${kelasId}`, ["tutor", "admin"], async (u, db) => {
+  await jalankan(`/tutor/kelas/${kelasId}?buka=${num(f, "muridId")}`, ["tutor", "admin"], async (u, db) => {
     await d.simpanNilai(db, u, {
       muridId: num(f, "muridId"), judul: str(f, "judul") || "Tes", tanggal: d.hariIni(), nilai: num(f, "nilai"),
     });
@@ -100,7 +101,7 @@ export async function nilaiAction(f: FormData) {
 
 export async function modulAction(f: FormData) {
   const kelasId = num(f, "kelasId");
-  await jalankan(`/tutor/kelas/${kelasId}`, ["tutor", "admin"], async (u, db) => {
+  await jalankan(`/tutor/kelas/${kelasId}?buka=${num(f, "muridId")}`, ["tutor", "admin"], async (u, db) => {
     await d.tandaiModulSelesai(db, u, num(f, "muridId"), num(f, "modulId"));
     return "Modul ditandai selesai.";
   });
@@ -108,7 +109,7 @@ export async function modulAction(f: FormData) {
 
 export async function catatanAction(f: FormData) {
   const kelasId = num(f, "kelasId");
-  await jalankan(`/tutor/kelas/${kelasId}`, ["tutor", "admin"], async (u, db) => {
+  await jalankan(`/tutor/kelas/${kelasId}?buka=${num(f, "muridId")}`, ["tutor", "admin"], async (u, db) => {
     await d.tambahCatatan(db, u, num(f, "muridId"), str(f, "isi"));
     return "Catatan tersimpan.";
   });
@@ -117,7 +118,11 @@ export async function catatanAction(f: FormData) {
 export async function putuskanIzinAction(f: FormData) {
   await jalankan("/persetujuan", ["tutor", "admin"], async (u, db) => {
     const setuju = str(f, "keputusan") === "setuju";
-    await d.putuskanIzin(db, u, num(f, "id"), setuju);
+    const iz = await d.putuskanIzin(db, u, num(f, "id"), setuju);
+    const m = await d.getMurid(db, { ...u, role: "admin" }, iz.muridId);
+    await kirimPush(db, await idOrtuMurid(db, iz.muridId), {
+      judul: `Izin ${m.nama} ${setuju ? "disetujui" : "ditolak"}`, isi: `${iz.jenis === "sakit" ? "Sakit" : "Izin"} tanggal ${iz.tanggal}`, url: `/izin?anak=${iz.muridId}`,
+    });
     return setuju ? "Izin disetujui." : "Izin ditolak.";
   });
 }
@@ -127,9 +132,13 @@ export async function putuskanIzinAction(f: FormData) {
 export async function ajukanIzinAction(f: FormData) {
   const anak = num(f, "muridId");
   await jalankan(`/izin?anak=${anak}`, ["ortu"], async (u, db) => {
+    const jenis = str(f, "jenis") === "sakit" ? "sakit" : "izin";
     await d.ajukanIzin(db, u, {
-      muridId: anak, kelasId: num(f, "kelasId"), tanggal: str(f, "tanggal"),
-      jenis: str(f, "jenis") === "sakit" ? "sakit" : "izin", alasan: str(f, "alasan"),
+      muridId: anak, kelasId: num(f, "kelasId"), tanggal: str(f, "tanggal"), jenis, alasan: str(f, "alasan"),
+    });
+    const m = await d.getMurid(db, u, anak);
+    await kirimPush(db, await idTutorKelas(db, num(f, "kelasId")), {
+      judul: `Pengajuan ${jenis}: ${m.nama}`, isi: `Tanggal ${str(f, "tanggal")} · ${str(f, "alasan")}`, url: "/persetujuan",
     });
     return "Pengajuan terkirim, menunggu persetujuan tutor.";
   });
@@ -150,6 +159,8 @@ export async function buktiAction(f: FormData) {
     await d.listTagihan(db, u, anak);
     await simpanBukti(nama, Buffer.from(await file.arrayBuffer()), file.type);
     await d.unggahBukti(db, u, num(f, "tagihanId"), nama);
+    const m = await d.getMurid(db, u, anak);
+    await kirimPush(db, await idAdmin(db, u.cabangId), { judul: `Bukti bayar SPP: ${m.nama}`, isi: "Cek lalu tandai lunas.", url: "/admin/verifikasi" });
     return "Bukti terkirim, menunggu verifikasi admin.";
   });
 }
@@ -160,6 +171,7 @@ export async function pengumumanAction(f: FormData) {
   await jalankan("/pengumuman", ["tutor", "admin"], async (u, db) => {
     const k = num(f, "kelasId");
     await d.buatPengumuman(db, u, { judul: str(f, "judul"), isi: str(f, "isi"), kelasId: k > 0 ? k : null });
+    await kirimPush(db, await idOrtu(db, u.cabangId, k > 0 ? k : null), { judul: `Pengumuman: ${str(f, "judul")}`, isi: str(f, "isi").slice(0, 120), url: "/pengumuman" });
     return "Pengumuman terkirim.";
   });
 }
@@ -240,6 +252,7 @@ export async function buatTagihanAction(f: FormData) {
     const n = await d.buatTagihan(db, u, {
       periode: str(f, "periode"), jumlah: num(f, "jumlah"), jatuhTempo: str(f, "jatuhTempo"),
     });
+    if (n) await kirimPush(db, await idOrtu(db, u.cabangId, null), { judul: "Tagihan SPP baru", isi: `SPP ${str(f, "periode")} sudah terbit. Bayar lewat QRIS di aplikasi.`, url: "/spp" });
     return `${n} tagihan dibuat.`;
   });
 }
@@ -254,7 +267,12 @@ export async function lunasManualAction(f: FormData) {
 export async function verifikasiAction(f: FormData) {
   await jalankan("/admin/verifikasi", ["admin"], async (u, db) => {
     const setuju = str(f, "keputusan") === "setuju";
-    await d.verifikasiPembayaran(db, u, num(f, "id"), setuju, str(f, "catatan") || undefined);
+    const t = await d.verifikasiPembayaran(db, u, num(f, "id"), setuju, str(f, "catatan") || undefined);
+    if (t) await kirimPush(db, await idOrtuMurid(db, t.muridId), {
+      judul: setuju ? "Pembayaran SPP lunas" : "Bukti bayar SPP perlu diperbaiki",
+      isi: setuju ? `SPP ${t.periode} sudah diterima. Terima kasih.` : `Bukti SPP ${t.periode} ditolak${str(f, "catatan") ? `: ${str(f, "catatan")}` : ""}. Silakan unggah ulang.`,
+      url: `/spp?anak=${t.muridId}`,
+    });
     return setuju ? "Pembayaran diverifikasi: lunas." : "Bukti ditolak.";
   });
 }
@@ -368,10 +386,54 @@ export async function qrisAction(f: FormData) {
   });
 }
 
-export async function pinCadanganAction(f: FormData) {
-  await jalankan(PG, ["admin"], async (u, db) => {
-    if (str(f, "pin") !== str(f, "pin2")) throw new d.RuleError("PIN cadangan dan ulangi PIN tidak sama.");
-    await aturPinCadangan(db, u, str(f, "pin"));
-    return "PIN cadangan diganti.";
+
+// ---------- Activity Time & galeri ----------
+
+export async function buatKegiatanAction(f: FormData) {
+  await jalankan("/activity", ["tutor", "admin"], async (u, db) => {
+    const k = num(f, "kelasId");
+    await d.buatKegiatan(db, u, {
+      judul: str(f, "judul"), jenis: str(f, "jenis") === "acara" ? "acara" : "harian", tanggal: str(f, "tanggal"),
+      jam: str(f, "jam") || null, deskripsi: str(f, "deskripsi") || null, kelasId: k > 0 ? k : null,
+    });
+    await kirimPush(db, await idOrtu(db, u.cabangId, k > 0 ? k : null), {
+      judul: `${str(f, "jenis") === "acara" ? "Acara" : "Kegiatan"} baru: ${str(f, "judul")}`, isi: `Tanggal ${str(f, "tanggal")}${str(f, "jam") ? ` pukul ${str(f, "jam")}` : ""}`, url: "/activity",
+    });
+    return "Kegiatan ditambahkan. Orang tua melihatnya di Activity Time.";
+  });
+}
+
+export async function hapusKegiatanAction(f: FormData) {
+  await jalankan("/activity", ["tutor", "admin"], async (u, db) => {
+    await d.hapusKegiatan(db, u, num(f, "id"));
+    return "Kegiatan dihapus.";
+  });
+}
+
+export async function unggahFotoAction(f: FormData) {
+  const kg = num(f, "kegiatanId");
+  await jalankan(kg > 0 ? `/galeri?kegiatan=${kg}` : "/galeri", ["tutor", "admin"], async (u, db) => {
+    const files = f.getAll("foto").filter((x): x is File => x instanceof File && x.size > 0);
+    if (!files.length) throw new d.RuleError("Pilih minimal satu foto.");
+    if (files.length > 20) throw new d.RuleError("Maksimal 20 foto sekali unggah.");
+    for (const file of files) {
+      const ext = TIPE[file.type];
+      if (!ext) throw new d.RuleError("Foto harus JPG, PNG, atau WebP.");
+      if (file.size > 8 * 1024 * 1024) throw new d.RuleError("Setiap foto maksimal 8 MB.");
+    }
+    for (const file of files) {
+      const kunci = `galeri/cabang-${u.cabangId}/${randomUUID()}.${TIPE[file.type]}`;
+      await simpanFile(kunci, Buffer.from(await file.arrayBuffer()), file.type);
+      await d.simpanFoto(db, u, { fileKey: kunci, keterangan: str(f, "keterangan") || null, kegiatanId: kg > 0 ? kg : null });
+    }
+    return `${files.length} foto diunggah.`;
+  });
+}
+
+export async function hapusFotoAction(f: FormData) {
+  await jalankan("/galeri", ["tutor", "admin"], async (u, db) => {
+    const key = await d.hapusFoto(db, u, num(f, "id"));
+    await hapusFile(key);
+    return "Foto dihapus.";
   });
 }
