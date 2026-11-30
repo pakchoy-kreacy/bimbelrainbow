@@ -721,7 +721,7 @@ export async function strukturBelajar(db: DB, u: SessionUser) {
     .innerJoin(murid, eq(murid.id, kelasMurid.muridId))
     .where(and(eq(murid.cabangId, u.cabangId), eq(murid.aktif, true))).orderBy(asc(murid.nama));
   const tutor = await db.select({ id: users.id, nama: users.nama }).from(users)
-    .where(and(eq(users.cabangId, u.cabangId), eq(users.role, "tutor"), eq(users.aktif, true))).orderBy(asc(users.nama));
+    .where(and(eq(users.cabangId, u.cabangId), inArray(users.role, ["tutor", "admin"]), eq(users.aktif, true))).orderBy(asc(users.nama));
   return {
     level: lv.map((l) => ({ ...l, modul: mod.filter((m) => m.levelId === l.id) })),
     kelas: kls.map((k) => ({
@@ -785,7 +785,8 @@ export async function hapusModul(db: DB, u: SessionUser, id: number) {
 }
 
 async function tutorCabang(db: DB, u: SessionUser, tutorId: number) {
-  const [t] = await db.select().from(users).where(and(eq(users.id, tutorId), eq(users.cabangId, u.cabangId), eq(users.role, "tutor")));
+  // Admin boleh merangkap guru sebuah sesi.
+  const [t] = await db.select().from(users).where(and(eq(users.id, tutorId), eq(users.cabangId, u.cabangId), inArray(users.role, ["tutor", "admin"])));
   if (!t) throw new AccessError("Guru tidak ditemukan.");
   return t;
 }
