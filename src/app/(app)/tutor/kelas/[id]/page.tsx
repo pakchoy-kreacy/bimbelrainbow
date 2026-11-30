@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { absensiAction, catatanAction, modulAction, nilaiAction } from "@/app/actions";
+import { absensiAction, catatanAction, modulAction, naikLevelAction, nilaiAction } from "@/app/actions";
 import { getDb } from "@/db";
-import { AccessError, hariIni, listKelas, muridDiKelas, perkembangan } from "@/lib/data";
+import { AccessError, daftarLevel, hariIni, listKelas, muridDiKelas, perkembangan } from "@/lib/data";
 import { requireUser } from "@/lib/session";
 import { Flash, Title, type SP } from "@/components/ui";
 
@@ -15,7 +15,11 @@ export default async function KelasPage({ params, searchParams }: { params: Prom
   const kelas = (await listKelas(db, u)).find((k) => k.id === kelasId);
   const murid = kelas ? await muridDiKelas(db, u, kelasId).catch((e) => { if (e instanceof AccessError) return null; throw e; }) : null;
   if (!kelas || !murid) notFound();
-  const detail = await Promise.all(murid.map((m) => perkembangan(db, u, m.id)));
+  const [detail, semuaLevel] = await Promise.all([Promise.all(murid.map((m) => perkembangan(db, u, m.id))), daftarLevel(db, u)]);
+  const levelBerikut = (id: number | null) => {
+    const i = semuaLevel.findIndex((l) => l.id === id);
+    return i >= 0 ? semuaLevel[i + 1] : undefined;
+  };
   return (
     <>
       <Title back={u.role === "admin" ? "/admin" : "/tutor"}>{kelas.nama}</Title>
@@ -43,6 +47,19 @@ export default async function KelasPage({ params, searchParams }: { params: Prom
             <Link href={`/anak/${p.murid.id}`} className="text-sm font-bold text-primary underline">Lihat perkembangan</Link>
           </div>
           <p className="text-sm text-muted">{p.level?.nama} · modul {p.modulSelesai}/{p.modulTotal} · nilai terakhir {p.nilai[0]?.nilai ?? "-"}</p>
+          {(() => {
+            const s = p.syaratNaik, lanjut = levelBerikut(p.murid.levelId);
+            if (!s || !lanjut) return null;
+            const layak = p.modulTotal > 0 && p.modulSelesai === p.modulTotal && (s.rataNilai ?? 0) >= s.nilaiMin
+              && (p.kehadiranBulanIni ?? 0) >= s.hadirMin;
+            return (
+              <form action={naikLevelAction} className={`flex items-center justify-between gap-2 rounded-2xl p-3 ${layak ? "bg-mint-soft" : "bg-bg"}`}>
+                <input type="hidden" name="kelasId" value={kelasId} /><input type="hidden" name="muridId" value={p.murid.id} /><input type="hidden" name="levelId" value={lanjut.id} />
+                <span className="text-sm font-bold">{layak ? `Layak naik ke ${lanjut.nama}` : "Belum memenuhi syarat naik level"}</span>
+                <button className="btn btn-sm whitespace-nowrap" disabled={!layak}>Naikkan</button>
+              </form>
+            );
+          })()}
           <form action={nilaiAction} className="flex gap-2">
             <input type="hidden" name="kelasId" value={kelasId} /><input type="hidden" name="muridId" value={p.murid.id} />
             <input name="judul" placeholder="Judul tes" aria-label="Judul tes" className="input" />

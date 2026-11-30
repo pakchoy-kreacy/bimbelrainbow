@@ -22,11 +22,13 @@ export default async function Profil() {
       )}
       {u.role === "admin" && (
         <div className="grid gap-2">
+          <Link href="/admin/kelas" className="btn btn-soft">Kelas, level, modul & jadwal</Link>
           <Link href="/admin/verifikasi" className="btn btn-soft">Verifikasi pembayaran</Link>
           <Link href="/persetujuan" className="btn btn-soft">Pengajuan izin/sakit</Link>
           <Link href="/pengumuman" className="btn btn-soft">Pengumuman</Link>
         </div>
       )}
+      <Link href="/ganti-pin" className="btn btn-soft w-full">Ganti PIN</Link>
       <form action={keluarAction}><button className="btn btn-warn w-full">Keluar</button></form>
     </>
   );

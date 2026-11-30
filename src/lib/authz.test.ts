@@ -277,3 +277,52 @@ describe("admin: impor Excel", () => {
     expect(rows).toHaveLength(0);
   });
 });
+
+describe("admin: level, modul, kelas, jadwal", () => {
+  it("membangun struktur belajar dari nol dan ortu melihat jadwal & modulnya", async () => {
+    const admin = sess(s.admin);
+    const lv = await d.buatLevel(db, admin, { nama: "Calistung A" });
+    await expect(d.buatLevel(db, admin, { nama: "calistung a" })).rejects.toThrow(d.RuleError);
+    await d.buatModul(db, admin, lv, "Mengenal Huruf");
+    const m2 = await d.buatModul(db, admin, lv, "Membaca Suku Kata");
+    await expect(d.buatModul(db, admin, lv, "mengenal huruf")).rejects.toThrow(d.RuleError);
+    await d.ubahSyaratLevel(db, admin, lv, { nilaiMin: 70, hadirMin: 75 });
+    await expect(d.ubahSyaratLevel(db, admin, lv, { nilaiMin: 120, hadirMin: 75 })).rejects.toThrow(d.RuleError);
+    const k = await d.buatKelas(db, admin, { nama: "Kelas Calistung", tutorId: s.tutors[2].id, levelId: lv });
+    await expect(d.buatKelas(db, admin, { nama: "Kelas X", tutorId: s.ortus[0].id })).rejects.toThrow(d.AccessError);
+    await expect(d.buatJadwal(db, admin, { kelasId: k, hari: 2, jamMulai: "16:00", jamSelesai: "15:00" })).rejects.toThrow(d.RuleError);
+    const j = await d.buatJadwal(db, admin, { kelasId: k, hari: 2, jamMulai: "15:00", jamSelesai: "16:00" });
+
+    const ortu = sess(s.ortus[9]);
+    const { id: anakId } = (await d.listMurid(db, ortu))[0];
+    const anakBaru = await d.buatMurid(db, admin, { nama: "Putri Baru", ortuId: ortu.id });
+    await d.masukkanKeKelas(db, admin, k, anakBaru);
+    const p = await d.perkembangan(db, ortu, anakBaru);
+    expect(p.level?.nama).toBe("Calistung A"); // level ikut kelas
+    expect(p.modulTotal).toBe(2);
+    expect((await d.jadwalMurid(db, ortu, anakBaru)).map((x) => x.jamMulai)).toEqual(["15:00"]);
+    expect(anakId).toBeTruthy();
+
+    // Guru kelas bisa menandai modul; modul yang sudah dipakai tidak bisa dihapus.
+    const guru = sess(s.tutors[2]);
+    await d.tandaiModulSelesai(db, guru, anakBaru, m2);
+    await expect(d.hapusModul(db, admin, m2)).rejects.toThrow(d.RuleError);
+
+    const st = await d.strukturBelajar(db, admin);
+    expect(st.kelas.find((x) => x.id === k)?.murid.map((x) => x.nama)).toEqual(["Putri Baru"]);
+    await d.hapusJadwal(db, admin, j);
+    await d.keluarkanDariKelas(db, admin, k, anakBaru);
+    expect(await d.jadwalMurid(db, ortu, anakBaru)).toEqual([]);
+
+    // Hanya admin.
+    await expect(d.buatLevel(db, guru, { nama: "X" })).rejects.toThrow(d.AccessError);
+    await expect(d.strukturBelajar(db, ortu)).rejects.toThrow(d.AccessError);
+  });
+
+  it("guru menaikkan level murid di kelasnya saja", async () => {
+    const guru = sess(s.tutors[0]);
+    await d.naikLevel(db, guru, s.murid[1].id, s.levels[1].id);
+    expect((await d.getMurid(db, guru, s.murid[1].id)).levelId).toBe(s.levels[1].id);
+    await expect(d.naikLevel(db, guru, s.murid[7].id, s.levels[1].id)).rejects.toThrow(d.AccessError);
+  });
+});

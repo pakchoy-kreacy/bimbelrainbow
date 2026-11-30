@@ -26,9 +26,11 @@ export default async function Admin({ searchParams }: { searchParams: SP }) {
           </Link>
         ))}
       </div>
-      <h2 className="font-extrabold">Kelas</h2>
+      <Link href="/admin/kelas" className="btn w-full">Kelola kelas, level, modul & jadwal</Link>
+      <h2 className="font-black">Kelas</h2>
       <ul className="space-y-2">
-        {kelas.map((k) => <li key={k.id}><Link href={`/tutor/kelas/${k.id}`} className="card block p-4 font-bold">{k.nama}</Link></li>)}
+        {kelas.length === 0 && <li className="card p-4 font-semibold text-muted">Belum ada kelas. Buat lewat tombol di atas atau impor Excel.</li>}
+        {kelas.map((k) => <li key={k.id}><Link href={`/tutor/kelas/${k.id}`} className="card block p-4 font-extrabold">{k.nama}</Link></li>)}
       </ul>
     </>
   );

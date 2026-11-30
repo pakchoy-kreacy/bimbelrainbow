@@ -72,3 +72,4 @@ select.input { appearance: auto; }
 .input:focus { outline: none; border-color: var(--primary); }
 .label { display: block; font-weight: 800; margin-bottom: .35rem; }
 .pin { letter-spacing: .5em; font-size: 1.4rem; font-weight: 800; text-align: center; }
+.btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
