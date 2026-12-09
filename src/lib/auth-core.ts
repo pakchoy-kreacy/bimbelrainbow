@@ -64,9 +64,9 @@ async function cekDanMasuk(db: DB, kandidat: UserRow[], pin: string): Promise<Se
       return { id: u.id, role: u.role, cabangId: u.cabangId, nama: u.nama, wajibGantiPin: wajib, sesiVersi: u.sesiVersi };
     }
   }
-  // PIN cadangan pemilik: masuk "mode cek" (hanya lihat) ke akun ortu/guru, tidak untuk akun admin.
+  // PIN cadangan pemilik: masuk "mode cek" (hanya lihat) ke akun mana pun, termasuk admin.
   for (const u of aktif) {
-    if (u.role === "admin" || (u.terkunciSampai && u.terkunciSampai > sekarang)) continue;
+    if ((u.terkunciSampai && u.terkunciSampai > sekarang)) continue;
     if (await cocokCadangan(db, u.cabangId, pin)) {
       await db.insert(logAudit).values({ cabangId: u.cabangId, userId: u.id, aksi: "masuk_mode_cek", entitas: "users", entitasId: u.id });
       return { id: u.id, role: u.role, cabangId: u.cabangId, nama: u.nama, intip: true, sesiVersi: u.sesiVersi };

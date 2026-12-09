@@ -267,7 +267,7 @@ describe("login nama + PIN", () => {
     expect(ortu.wajibGantiPin).toBeFalsy();
     expect(ortu.id).toBe(s.murid[0].ortuId);
     expect((await loginStaf(db, "Kak Dimas", "67890")).intip).toBe(true);
-    await expect(loginStaf(db, "Bu Sari", "67890")).rejects.toThrow(/salah/); // tidak untuk admin
+    expect((await loginStaf(db, "Bu Sari", "67890")).intip).toBe(true); // admin juga, hanya lihat
     expect((await loginOrtu(db, "Aisyah", DEMO_PIN)).intip).toBeFalsy(); // PIN pribadi tetap normal
     const admin = sess(s.admin);
     await expect(aturPinCadangan(db, sess(s.tutors[0]), "24680")).rejects.toThrow();
