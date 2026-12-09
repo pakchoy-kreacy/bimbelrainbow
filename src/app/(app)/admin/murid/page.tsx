@@ -63,25 +63,42 @@ export default async function MuridPage({ searchParams }: { searchParams: SP }) 
       </section>
       <h2 className="font-black">{murid.length} murid aktif</h2>
       {murid.length === 0 && <p className="card p-4 font-semibold text-muted">Belum ada murid. Mulai dengan impor Excel di atas.</p>}
-      <ul className="space-y-2">
-        {murid.map((m) => (
-          <li key={m.id} className="card flex flex-wrap items-center justify-between gap-2 p-4">
-            <span className="min-w-0 flex-1">
-              <Link href={`/anak/${m.id}`} className="block font-extrabold text-primary">{m.nama}</Link>
-              <Link href={`/biodata?anak=${m.id}`} className={`text-xs font-black ${lengkap.has(m.id) ? "text-mint" : "text-pink"}`}>{lengkap.has(m.id) ? "Biodata lengkap" : "Biodata belum diisi"}</Link>
-            </span>
-            <details className="shrink-0">
-              <summary className="cursor-pointer text-xs font-black text-primary">{m.sppBulanan ? rupiah(m.sppBulanan) : "SPP umum"}</summary>
-              <form action={sppMuridAction} className="mt-2 flex gap-1.5">
-                <input type="hidden" name="id" value={m.id} />
-                <input name="spp" inputMode="numeric" defaultValue={m.sppBulanan ?? ""} placeholder="Kosong = umum" aria-label={`SPP ${m.nama}`} className="input !min-h-10 !w-32 !px-2 text-sm" />
-                <Kirim className="btn btn-sm !min-h-10 !px-3">Simpan</Kirim>
-              </form>
-            </details>
-            <form action={arsipMuridAction}><input type="hidden" name="id" value={m.id} /><Kirim className="btn btn-sm btn-warn">Arsipkan</Kirim></form>
-          </li>
-        ))}
-      </ul>
+      {murid.length > 0 && (
+        <ul className="card divide-y divide-line overflow-hidden p-0">
+          {murid.map((m) => (
+            <li key={m.id}>
+              <details>
+                <summary className="flex cursor-pointer items-center gap-3 px-4 py-3.5 after:hidden">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary-soft font-black text-primary">{m.nama.charAt(0)}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-black">{m.nama}</span>
+                    <span className="flex items-center gap-1.5 text-xs font-bold text-muted">
+                      <span className={`h-2 w-2 rounded-full ${lengkap.has(m.id) ? "bg-mint" : "bg-pink"}`} />
+                      {lengkap.has(m.id) ? "Biodata lengkap" : "Biodata belum diisi"}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right text-sm font-black tabular-nums">{m.sppBulanan ? rupiah(m.sppBulanan) : <span className="text-muted">SPP umum</span>}</span>
+                </summary>
+                <div className="space-y-3 bg-bg px-4 pb-4 pt-1">
+                  <div className="grid grid-cols-2 gap-2">
+                    <Link href={`/anak/${m.id}`} className="btn btn-soft btn-sm">Perkembangan</Link>
+                    <Link href={`/biodata?anak=${m.id}`} className="btn btn-soft btn-sm">Biodata</Link>
+                  </div>
+                  <form action={sppMuridAction} className="space-y-1">
+                    <input type="hidden" name="id" value={m.id} />
+                    <label className="label text-sm" htmlFor={`spp-${m.id}`}>SPP khusus anak ini</label>
+                    <div className="flex gap-2">
+                      <input id={`spp-${m.id}`} name="spp" inputMode="numeric" defaultValue={m.sppBulanan ?? ""} placeholder="Kosongkan = nominal umum" className="input min-w-0 flex-1" />
+                      <Kirim className="btn !px-4">Simpan</Kirim>
+                    </div>
+                  </form>
+                  <form action={arsipMuridAction} className="text-right"><input type="hidden" name="id" value={m.id} /><Kirim className="text-sm font-black text-[#b42318] underline">Arsipkan (anak keluar)</Kirim></form>
+                </div>
+              </details>
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   );
 }

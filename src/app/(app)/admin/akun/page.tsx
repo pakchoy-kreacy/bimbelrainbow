@@ -56,49 +56,47 @@ export default async function Akun({ searchParams }: { searchParams: SP }) {
         </form>
       </details>
 
-      <form role="search" className="flex gap-2">
+      <form role="search">
         {peran && <input type="hidden" name="peran" value={peran} />}
         <input name="q" type="search" defaultValue={sp.q ?? ""} placeholder="Cari nama atau anak" aria-label="Cari akun" className="input" />
-        <Kirim className="btn btn-soft !px-4">Cari</Kirim>
       </form>
-      <div className="flex flex-wrap gap-2" aria-label="Saring peran">
+      <div className="flex gap-1 overflow-x-auto rounded-2xl bg-primary-soft p-1" aria-label="Saring peran">
         {[["", `Semua (${semua.length})`], ["ortu", `Anak (${jumlah("ortu")})`], ["tutor", `Guru (${jumlah("tutor")})`], ["admin", `Admin (${jumlah("admin")})`]].map(([r, t]) => (
           <Link key={r} href={tautan(r)} aria-current={peran === r ? "true" : undefined}
-            className={`btn btn-sm ${peran === r ? "" : "btn-soft"}`}>{t}</Link>
+            className={`shrink-0 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-black ${peran === r ? "bg-white text-primary shadow-sm" : "text-primary/75"}`}>{t}</Link>
         ))}
       </div>
       {akun.length === 0 && <p className="card p-4 font-semibold text-muted">Tidak ada akun yang cocok{q ? ` dengan "${sp.q}"` : ""}.</p>}
 
-      <ul className="space-y-3">
-        {akun.map((a) => (
-          <li key={a.id} className="card space-y-3 p-4">
-            <div className="flex items-start gap-3">
-              <Ikon3D n={PERAN[a.role].ikon} size={36} />
-              <div className="flex-1">
-                <div className="font-black">{a.role === "ortu" && a.anak ? a.anak : a.nama}</div>
-                <div className="text-sm font-semibold text-muted">
-                  {PERAN[a.role].nama}{a.hp ? ` · ${a.hp}` : ""}
-                </div>
-                <div className="text-xs font-bold text-muted">{PERAN[a.role].masuk}</div>
-              </div>
-              <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-black ${a.pinBawaan ? "bg-sun-soft text-[#8a5a00]" : "bg-mint-soft text-mint"}`}>
-                {a.pinBawaan ? "Belum ganti PIN" : "PIN pribadi"}
-              </span>
-            </div>
-            <details>
-              <summary className="cursor-pointer text-sm font-black text-primary">Lupa PIN / atur PIN</summary>
-              <form action={aturPinAction} className="mt-3 space-y-2">
-                <input type="hidden" name="id" value={a.id} />
-                <Kirim name="aksi" value="reset" className="btn btn-sm btn-sun w-full">Reset ke PIN awal 123456</Kirim>
-                <div className="flex gap-2">
-                  <input name="pin" inputMode="numeric" pattern="\d{6}" maxLength={6} placeholder="atau PIN baru 6 angka" aria-label={`PIN baru ${a.nama}`} className="input" />
-                  <Kirim className="btn btn-sm btn-soft !min-h-[54px] whitespace-nowrap">Simpan</Kirim>
-                </div>
-              </form>
-            </details>
-          </li>
-        ))}
-      </ul>
+      {akun.length > 0 && (
+        <ul className="card divide-y divide-line overflow-hidden p-0">
+          {akun.map((a) => (
+            <li key={a.id}>
+              <details>
+                <summary className="flex cursor-pointer items-center gap-3 px-4 py-3.5 after:hidden">
+                  <Ikon3D n={PERAN[a.role].ikon} size={34} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-black">{a.role === "ortu" && a.anak ? a.anak : a.nama}</span>
+                    <span className="text-xs font-bold text-muted">{PERAN[a.role].nama}{a.hp ? ` · ${a.hp}` : ""}</span>
+                  </span>
+                  <span className={`flex shrink-0 items-center gap-1.5 text-xs font-bold ${a.pinBawaan ? "text-[#8a5a00]" : "text-mint"}`}>
+                    <span className={`h-2 w-2 rounded-full ${a.pinBawaan ? "bg-sun-dark" : "bg-mint"}`} />{a.pinBawaan ? "PIN awal" : "PIN pribadi"}
+                  </span>
+                </summary>
+                <form action={aturPinAction} className="space-y-2 bg-bg px-4 pb-4 pt-1">
+                  <input type="hidden" name="id" value={a.id} />
+                  <p className="text-sm font-semibold text-muted">{PERAN[a.role].masuk}</p>
+                  <Kirim name="aksi" value="reset" className="btn btn-sun w-full">Lupa PIN: reset ke 123456</Kirim>
+                  <div className="flex gap-2">
+                    <input name="pin" inputMode="numeric" pattern="\d{6}" maxLength={6} placeholder="atau PIN baru 6 angka" aria-label={`PIN baru ${a.nama}`} className="input min-w-0 flex-1" />
+                    <Kirim className="btn btn-soft !px-4">Simpan</Kirim>
+                  </div>
+                </form>
+              </details>
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   );
 }
