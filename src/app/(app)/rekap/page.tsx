@@ -56,27 +56,27 @@ export default async function Rekap({ searchParams }: { searchParams: SP }) {
       <a href={unduh} className="btn w-full"><Ikon n="unduh" /> Unduh rekap Excel</a>
 
       {baris.length === 0 && <p className="card p-4 font-semibold text-muted">Belum ada murid di sesi yang dipilih.</p>}
-      <ul className="space-y-2">
+      <ul className="card divide-y divide-line overflow-hidden p-0">
         {baris.map((b) => (
-          <li key={`${b.muridId}-${b.kelas}`} className="card space-y-2 p-4">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <div className="font-black">{b.murid}</div>
-                <div className="text-xs font-bold text-muted">{b.kelas}</div>
-              </div>
-              {b.spp !== undefined && (b.spp ? <span className={`rounded-full px-2.5 py-1 text-xs font-black ${SPP[b.spp][1]}`}>{SPP[b.spp][0]}</span>
-                : <span className="text-xs font-bold text-muted">Tanpa tagihan</span>)}
+          <li key={`${b.muridId}-${b.kelas}`}><details>
+            <summary className="flex cursor-pointer items-center gap-3 px-4 py-3 after:hidden">
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft font-black text-primary">{b.murid.charAt(0)}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-black">{b.murid}</span>
+                <span className="block truncate text-xs font-bold text-muted">
+                  Hadir <b className={b.alfa >= 2 ? "text-pink" : "text-ink"}>{b.persenHadir === null ? "-" : `${b.persenHadir}%`}</b> · nilai <b className={b.rataNilai !== null && b.rataNilai < 70 ? "text-pink" : "text-ink"}>{b.rataNilai ?? "-"}</b>
+                </span>
+              </span>
+              {b.spp !== undefined && (b.spp ? <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-black ${SPP[b.spp][1]}`}>{SPP[b.spp][0]}</span>
+                : <span className="shrink-0 text-xs font-bold text-muted">Tanpa tagihan</span>)}
+            </summary>
+            <div className="space-y-1 bg-bg px-4 pb-3 pt-1 text-xs font-bold text-muted">
+              <p>{b.kelas}</p>
+              <p className="text-ink">{b.mapel.reduce((x, m) => x + m.selesai, 0)} modul selesai · {b.jumlahTes} tes</p>
+              {b.mapel.length > 0 && <p className="text-ink">{b.mapel.map((m) => `${m.level} ${m.selesai}/${m.total}`).join(" · ")}</p>}
+              <p>Hadir {b.hadir} · izin {b.izin} · sakit {b.sakit} · alfa {b.alfa}</p>
             </div>
-            <div className="grid grid-cols-3 gap-2 text-center text-xs font-bold text-muted">
-              <div className="rounded-xl bg-bg p-2"><b className="block text-base text-ink">{b.mapel.reduce((x, m) => x + m.selesai, 0)}</b>modul selesai</div>
-              <div className="rounded-xl bg-bg p-2"><b className={`block text-base ${b.rataNilai !== null && b.rataNilai < 70 ? "text-pink" : "text-ink"}`}>{b.rataNilai ?? "-"}</b>rata nilai ({b.jumlahTes} tes)</div>
-              <div className="rounded-xl bg-bg p-2"><b className={`block text-base ${b.alfa >= 2 ? "text-pink" : "text-ink"}`}>{b.persenHadir === null ? "-" : `${b.persenHadir}%`}</b>hadir</div>
-            </div>
-            {b.mapel.length > 0 && (
-              <p className="text-xs font-bold">{b.mapel.map((m) => `${m.level} ${m.selesai}/${m.total}`).join(" · ")}</p>
-            )}
-            <p className="text-xs font-bold text-muted">Hadir {b.hadir} · izin {b.izin} · sakit {b.sakit} · alfa {b.alfa}</p>
-          </li>
+          </details></li>
         ))}
       </ul>
     </>
