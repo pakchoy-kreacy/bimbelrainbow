@@ -2,10 +2,10 @@ import Link from "next/link";
 import { InputTanggal } from "@/components/input-tanggal";
 import { Kirim } from "@/components/kirim";
 import { notFound } from "next/navigation";
-import { absensiAction, buatMuridAction, catatanAction, imporAction, modulAction, naikLevelAction, nilaiAction } from "@/app/actions";
+import { pertemuanAction, absensiAction, buatMuridAction, catatanAction, imporAction, modulAction, naikLevelAction, nilaiAction } from "@/app/actions";
 import { PilihFile } from "@/components/pilih-file";
 import { getDb } from "@/db";
-import { AccessError, daftarLevel, hariIni, listKelas, muridDiKelas, perkembangan } from "@/lib/data";
+import { AccessError, daftarLevel, hariIni, listKelas, muridDiKelas, perkembangan, silabus } from "@/lib/data";
 import { requireUser } from "@/lib/session";
 import { Flash, Title, type SP } from "@/components/ui";
 import { Ikon3D } from "@/components/ikon3d";
@@ -20,7 +20,7 @@ export default async function KelasPage({ params, searchParams }: { params: Prom
   const kelas = (await listKelas(db, u)).find((k) => k.id === kelasId);
   const murid = kelas ? await muridDiKelas(db, u, kelasId).catch((e) => { if (e instanceof AccessError) return null; throw e; }) : null;
   if (!kelas || !murid) notFound();
-  const [detail, semuaLevel] = await Promise.all([Promise.all(murid.map((m) => perkembangan(db, u, m.id))), daftarLevel(db, u)]);
+  const [detail, semuaLevel, silabusAll] = await Promise.all([Promise.all(murid.map((m) => perkembangan(db, u, m.id))), daftarLevel(db, u), silabus(db, u)]);
   const mapelSemua = [...new Set(semuaLevel.map((l) => l.mapel))];
   return (
     <>
@@ -43,7 +43,7 @@ export default async function KelasPage({ params, searchParams }: { params: Prom
         </ul>
         <Kirim className="btn w-full">Simpan absensi</Kirim>
       </form>
-      <h2 className="pt-2 font-black">2. Nilai, modul & catatan per murid</h2>
+      <h2 className="pt-2 font-black">2. Baca, tulis, hitung & catatan per murid</h2>
       <p className="-mt-2 text-sm font-semibold text-muted">Ketuk nama murid untuk mengisi.</p>
       {detail.map((p) => (
         <details key={p.murid.id} id={`m${p.murid.id}`} open={Number(sp.buka) === p.murid.id} className="card scroll-mt-24 p-4">
@@ -58,6 +58,40 @@ export default async function KelasPage({ params, searchParams }: { params: Prom
           </summary>
           <div className="mt-4 space-y-3">
           <Link href={`/anak/${p.murid.id}`} className="text-sm font-black text-primary underline">Lihat perkembangan lengkap</Link>
+          <form action={pertemuanAction} className="space-y-3 rounded-2xl bg-bg p-3">
+            <input type="hidden" name="kelasId" value={kelasId} /><input type="hidden" name="muridId" value={p.murid.id} />
+            {(["Baca", "Tulis", "Hitung"] as const).map((mp) => {
+              const g = gayaMapel(mp);
+              const now = p.mapel.find((x) => x.mapel === mp);
+              const berikut = now?.modul.find((x) => !x.selesai);
+              const lvMapel = silabusAll.filter((l) => l.mapel === mp);
+              return (
+                <div key={mp}>
+                  <label className={`label !flex items-center gap-2 ${g.teks}`} htmlFor={`${mp}-${p.murid.id}`}>
+                    <Ikon3D n={g.ikon} size={22} />{mp}
+                    {now && <span className="text-xs font-bold text-muted">· {now.level.nama} {now.modulSelesai}/{now.modulTotal}</span>}
+                  </label>
+                  <select id={`${mp}-${p.murid.id}`} name={mp.toLowerCase()} defaultValue={0} className="input">
+                    <option value={0}>Tidak belajar {mp.toLowerCase()} hari ini</option>
+                    {berikut && <option value={berikut.id}>Lanjut: {berikut.nama}</option>}
+                    {lvMapel.map((l) => (
+                      <optgroup key={l.id} label={l.nama}>
+                        {l.modul.map((x) => <option key={x.id} value={x.id}>{x.nama}</option>)}
+                      </optgroup>
+                    ))}
+                  </select>
+                </div>
+              );
+            })}
+            <div>
+              <label className="label" htmlFor={`cat-${p.murid.id}`}>Catatan untuk orang tua</label>
+              <textarea id={`cat-${p.murid.id}`} name="catatan" rows={2} placeholder="Mis. sudah lancar membaca suku kata" className="input" />
+            </div>
+            <Kirim className="btn w-full">Simpan hari ini</Kirim>
+          </form>
+          <details className="rounded-2xl bg-bg p-3">
+            <summary className="cursor-pointer text-sm font-black text-primary">Nilai tes & naik level</summary>
+            <div className="mt-3 space-y-3">
           {p.mapel.map((m) => {
             const g = gayaMapel(m.mapel);
             const sisa = m.modul.filter((x) => !x.selesai);
@@ -102,7 +136,7 @@ export default async function KelasPage({ params, searchParams }: { params: Prom
               <Kirim className="btn !px-5">Simpan nilai</Kirim>
             </div>
           </form>
-          <details className="rounded-2xl bg-bg p-3">
+          <details className="rounded-2xl bg-white p-3">
             <summary className="cursor-pointer text-sm font-black text-primary">Atur level (murid baru / pindah level)</summary>
             <form action={naikLevelAction} className="mt-2 flex gap-2">
               <input type="hidden" name="kelasId" value={kelasId} /><input type="hidden" name="muridId" value={p.murid.id} />
@@ -117,11 +151,8 @@ export default async function KelasPage({ params, searchParams }: { params: Prom
               <Kirim className="btn btn-sm btn-soft !min-h-[54px] whitespace-nowrap">Simpan</Kirim>
             </form>
           </details>
-          <form action={catatanAction} className="space-y-2">
-            <input type="hidden" name="kelasId" value={kelasId} /><input type="hidden" name="muridId" value={p.murid.id} />
-            <textarea name="isi" rows={2} required placeholder="Catatan untuk orang tua" aria-label="Catatan" className="input" />
-            <Kirim className="btn btn-soft w-full">Simpan catatan</Kirim>
-          </form>
+            </div>
+          </details>
           </div>
         </details>
       ))}

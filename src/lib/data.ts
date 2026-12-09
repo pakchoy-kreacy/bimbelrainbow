@@ -1338,3 +1338,41 @@ export async function geserModul(db: DB, u: SessionUser, id: number, arah: "naik
   [semua[i], semua[j]] = [semua[j], semua[i]];
   for (const [k, x] of semua.entries()) if (x.urutan !== k + 1) await db.update(modul).set({ urutan: k + 1 }).where(eq(modul.id, x.id));
 }
+
+// ---------- Catatan pertemuan (Baca, Tulis, Hitung, Catatan) ----------
+
+/** Semua level + modul cabang untuk pilihan silabus (guru & admin). */
+export async function silabus(db: DB, u: SessionUser) {
+  butuhPeran(u, "tutor", "admin");
+  const [lv, mods] = await Promise.all([
+    daftarLevel(db, u),
+    db.select().from(modul).where(eq(modul.cabangId, u.cabangId)).orderBy(asc(modul.urutan), asc(modul.id)),
+  ]);
+  return lv.map((l) => ({ ...l, modul: mods.filter((m) => m.levelId === l.id) }));
+}
+
+/**
+ * Simpan pertemuan: modul yang dipelajari per mapel ditandai selesai, level anak ikut
+ * menyesuaikan modul yang dipilih (tidak perlu atur level dulu), lalu catatan untuk orang tua.
+ */
+export async function catatPertemuan(db: DB, u: SessionUser, p: { muridId: number; modulIds: number[]; catatan?: string | null }) {
+  butuhPeran(u, "tutor", "admin");
+  const m = await getMurid(db, u, p.muridId);
+  const ids = [...new Set(p.modulIds.filter((x) => x > 0))];
+  if (!ids.length && !p.catatan?.trim()) throw new RuleError("Pilih modul atau tulis catatan.");
+  if (ids.length) {
+    const mods = await db.select({ id: modul.id, levelId: modul.levelId, mapel: levels.mapel }).from(modul)
+      .innerJoin(levels, eq(levels.id, modul.levelId)).where(and(inArray(modul.id, ids), eq(modul.cabangId, u.cabangId)));
+    if (mods.length !== ids.length) throw new AccessError("Modul tidak ditemukan.");
+    if (new Set(mods.map((x) => x.mapel)).size !== mods.length) throw new RuleError("Pilih satu modul per mata pelajaran.");
+    const sekarang = await levelAnak(db, [m.id]);
+    for (const x of mods) {
+      if (!sekarang.some((s) => s.mapel === x.mapel && s.levelId === x.levelId)) await aturLevelAnak(db, u.cabangId, m.id, x.levelId);
+      await db.insert(kemajuanModul).values({ cabangId: u.cabangId, muridId: m.id, modulId: x.id, tglSelesai: hariIni() }).onConflictDoNothing();
+    }
+  }
+  if (p.catatan?.trim()) {
+    await db.insert(catatanTutor).values({ cabangId: u.cabangId, muridId: m.id, tutorId: u.id, tanggal: hariIni(), isi: p.catatan.trim() });
+  }
+  await audit(db, u, "catat_pertemuan", "murid", m.id, { modul: ids });
+}

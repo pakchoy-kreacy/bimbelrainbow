@@ -531,3 +531,25 @@ describe("SPP per siswa & edit level/modul", () => {
     await expect(d.hapusLevel(db, sess(s.tutors[0]), s.levels[0].id)).rejects.toThrow(d.AccessError);
   });
 });
+
+describe("catatan pertemuan baca/tulis/hitung", () => {
+  it("guru memilih modul tanpa atur level dulu; level ikut; catatan tersimpan; satu modul per mapel", async () => {
+    const admin = sess(s.admin);
+    await d.pasangKurikulum(db, admin);
+    const sil = await d.silabus(db, sess(s.tutors[0]));
+    const tulis1 = sil.find((l) => l.nama === "Tulis Lv 1")!.modul[2];
+    const hitung3 = sil.find((l) => l.nama === "Hitung Lv 3")!.modul[0];
+    const anak = await d.tambahAnak(db, sess(s.tutors[0]), { nama: "Pertemuan Uji", kelasId: s.kelas[0].id });
+    const guru = sess(s.tutors[0]);
+    await d.catatPertemuan(db, guru, { muridId: anak, modulIds: [0, tulis1.id, hitung3.id], catatan: "Hebat hari ini" });
+    const p = await d.perkembangan(db, guru, anak);
+    expect(p.mapel.find((m) => m.mapel === "Tulis")?.level.nama).toBe("Tulis Lv 1");
+    expect(p.mapel.find((m) => m.mapel === "Tulis")?.modulSelesai).toBe(1);
+    expect(p.mapel.find((m) => m.mapel === "Hitung")?.level.nama).toBe("Hitung Lv 3");
+    expect(p.catatanTerbaru?.isi).toBe("Hebat hari ini");
+    const tulis2 = sil.find((l) => l.nama === "Tulis Lv 1")!.modul[3];
+    await expect(d.catatPertemuan(db, guru, { muridId: anak, modulIds: [tulis1.id, tulis2.id] })).rejects.toThrow(d.RuleError);
+    await expect(d.catatPertemuan(db, guru, { muridId: anak, modulIds: [] })).rejects.toThrow(d.RuleError);
+    await expect(d.catatPertemuan(db, sess(s.tutors[1]), { muridId: anak, modulIds: [tulis1.id] })).rejects.toThrow(d.AccessError);
+  });
+});

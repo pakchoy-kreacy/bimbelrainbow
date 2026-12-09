@@ -547,3 +547,11 @@ export async function ubahModulAction(f: FormData) {
     return "Nama modul disimpan.";
   });
 }
+
+export async function pertemuanAction(f: FormData) {
+  const kelasId = num(f, "kelasId"), muridId = num(f, "muridId");
+  await jalankan(`/tutor/kelas/${kelasId}?buka=${muridId}`, ["tutor", "admin"], async (u, db) => {
+    await d.catatPertemuan(db, u, { muridId, modulIds: ["baca", "tulis", "hitung"].map((k) => num(f, k)), catatan: str(f, "catatan") || null });
+    return "Tersimpan. Orang tua langsung bisa melihat perkembangannya.";
+  });
+}
