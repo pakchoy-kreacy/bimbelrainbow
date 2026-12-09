@@ -1,0 +1,1 @@
+ALTER TABLE "murid" ADD COLUMN "spp_bulanan" integer;

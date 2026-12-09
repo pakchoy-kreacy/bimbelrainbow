@@ -2,12 +2,12 @@ import Link from "next/link";
 import { InputTanggal } from "@/components/input-tanggal";
 import { PilihFile } from "@/components/pilih-file";
 import { Kirim } from "@/components/kirim";
-import { arsipMuridAction, buatMuridAction, imporAction } from "@/app/actions";
+import { sppMuridAction, arsipMuridAction, buatMuridAction, imporAction } from "@/app/actions";
 import { getDb } from "@/db";
 import { listKelas, listMurid, rekapBiodata } from "@/lib/data";
 import { requireUser } from "@/lib/session";
 import { PANDUAN_KOLOM } from "@/lib/excel";
-import { Flash, Title, type SP } from "@/components/ui";
+import { Flash, Title, rupiah, type SP } from "@/components/ui";
 import { Ikon } from "@/components/icons";
 
 export default async function MuridPage({ searchParams }: { searchParams: SP }) {
@@ -65,11 +65,19 @@ export default async function MuridPage({ searchParams }: { searchParams: SP }) 
       {murid.length === 0 && <p className="card p-4 font-semibold text-muted">Belum ada murid. Mulai dengan impor Excel di atas.</p>}
       <ul className="space-y-2">
         {murid.map((m) => (
-          <li key={m.id} className="card flex items-center justify-between gap-2 p-4">
+          <li key={m.id} className="card flex flex-wrap items-center justify-between gap-2 p-4">
             <span className="min-w-0 flex-1">
               <Link href={`/anak/${m.id}`} className="block font-extrabold text-primary">{m.nama}</Link>
               <Link href={`/biodata?anak=${m.id}`} className={`text-xs font-black ${lengkap.has(m.id) ? "text-mint" : "text-pink"}`}>{lengkap.has(m.id) ? "Biodata lengkap" : "Biodata belum diisi"}</Link>
             </span>
+            <details className="shrink-0">
+              <summary className="cursor-pointer text-xs font-black text-primary">{m.sppBulanan ? rupiah(m.sppBulanan) : "SPP umum"}</summary>
+              <form action={sppMuridAction} className="mt-2 flex gap-1.5">
+                <input type="hidden" name="id" value={m.id} />
+                <input name="spp" inputMode="numeric" defaultValue={m.sppBulanan ?? ""} placeholder="Kosong = umum" aria-label={`SPP ${m.nama}`} className="input !min-h-10 !w-32 !px-2 text-sm" />
+                <Kirim className="btn btn-sm !min-h-10 !px-3">Simpan</Kirim>
+              </form>
+            </details>
             <form action={arsipMuridAction}><input type="hidden" name="id" value={m.id} /><Kirim className="btn btn-sm btn-warn">Arsipkan</Kirim></form>
           </li>
         ))}

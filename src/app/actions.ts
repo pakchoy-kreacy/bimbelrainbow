@@ -509,3 +509,41 @@ export async function unggahVideoLokalAction(f: FormData) {
     return "Video diunggah.";
   });
 }
+
+// ---------- SPP per siswa & edit level/modul ----------
+
+const rupiahKeAngka = (v: string) => Number(v.replace(/[^\d]/g, ""));
+
+export async function sppMuridAction(f: FormData) {
+  await jalankan("/admin/murid", ["admin"], async (u, db) => {
+    const v = str(f, "spp");
+    const n = v ? rupiahKeAngka(v) : null;
+    await d.aturSppMurid(db, u, num(f, "id"), n);
+    return n ? "SPP anak disimpan." : "SPP anak kembali ke nominal umum.";
+  });
+}
+
+export async function ubahTagihanAction(f: FormData) {
+  await jalankan("/admin/tagihan", ["admin"], async (u, db) => {
+    if (str(f, "aksi") === "hapus") { await d.hapusTagihan(db, u, num(f, "id")); return "Tagihan dihapus."; }
+    await d.ubahNominalTagihan(db, u, num(f, "id"), rupiahKeAngka(str(f, "jumlah")));
+    return "Nominal tagihan diubah.";
+  });
+}
+
+export async function ubahLevelAction(f: FormData) {
+  await jalankan("/admin/kelas", ["admin"], async (u, db) => {
+    if (str(f, "aksi") === "hapus") { await d.hapusLevel(db, u, num(f, "id")); return "Level dihapus."; }
+    await d.ubahLevel(db, u, num(f, "id"), { nama: str(f, "nama"), mapel: str(f, "mapel") });
+    return "Level disimpan.";
+  });
+}
+
+export async function ubahModulAction(f: FormData) {
+  await jalankan("/admin/kelas", ["admin"], async (u, db) => {
+    const aksi = str(f, "aksi");
+    if (aksi === "naik" || aksi === "turun") { await d.geserModul(db, u, num(f, "id"), aksi); return "Urutan modul diubah."; }
+    await d.ubahModul(db, u, num(f, "id"), str(f, "nama"));
+    return "Nama modul disimpan.";
+  });
+}

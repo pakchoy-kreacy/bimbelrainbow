@@ -89,6 +89,8 @@ export const murid = pgTable("murid", {
   tglLahir: date("tgl_lahir"),
   ortuId: integer("ortu_id").notNull().references(() => users.id),
   levelId: integer("level_id").references(() => levels.id),
+  /** SPP bulanan khusus anak ini (rupiah); null = pakai nominal umum saat buat tagihan. */
+  sppBulanan: integer("spp_bulanan"),
   aktif: boolean("aktif").default(true).notNull(),
   ...stamps,
 });

@@ -1,7 +1,7 @@
 import { Kirim } from "@/components/kirim";
 import {
   anggotaKelasAction, buatJadwalAction, buatKelasAction, buatLevelAction, buatModulAction,
-  buatSesiStandarAction, hapusJadwalAction, hapusModulAction, pasangKurikulumAction, syaratLevelAction, ubahKelasAction,
+  buatSesiStandarAction, ubahLevelAction, ubahModulAction, hapusJadwalAction, hapusModulAction, pasangKurikulumAction, syaratLevelAction, ubahKelasAction,
 } from "@/app/actions";
 import { Ikon3D } from "@/components/ikon3d";
 import { gayaMapel } from "@/components/mapel";
@@ -42,9 +42,18 @@ export default async function KelasAdmin({ searchParams }: { searchParams: SP })
             <div className="mt-4 space-y-4">
               <ol className="space-y-2">
                 {l.modul.map((m, i) => (
-                  <li key={m.id} className="flex items-center justify-between gap-2 rounded-2xl bg-bg px-3 py-2">
-                    <span className="font-bold">{i + 1}. {m.nama}</span>
-                    <form action={hapusModulAction}><input type="hidden" name="id" value={m.id} /><Kirim className="btn btn-sm btn-warn" aria-label={`Hapus ${m.nama}`}>Hapus</Kirim></form>
+                  <li key={m.id} className="rounded-2xl bg-bg p-2">
+                    <form action={ubahModulAction} className="flex flex-wrap items-center gap-1.5">
+                      <input type="hidden" name="id" value={m.id} />
+                      <span className="w-6 shrink-0 text-center text-sm font-black text-muted">{i + 1}</span>
+                      <input name="nama" defaultValue={m.nama} aria-label={`Nama modul ${i + 1}`} className="input !min-h-10 min-w-0 flex-1 !px-3 text-sm" />
+                      <span className="basis-full" aria-hidden />
+                      <span className="w-6 shrink-0" aria-hidden />
+                      <Kirim name="aksi" value="simpan" className="btn btn-sm btn-soft !min-h-10 !px-2.5" aria-label="Simpan nama">Simpan</Kirim>
+                      <Kirim name="aksi" value="naik" className="btn btn-sm btn-soft !min-h-10 !px-2.5" disabled={i === 0} aria-label="Geser ke atas">&uarr;</Kirim>
+                      <Kirim name="aksi" value="turun" className="btn btn-sm btn-soft !min-h-10 !px-2.5" disabled={i === l.modul.length - 1} aria-label="Geser ke bawah">&darr;</Kirim>
+                    </form>
+                    <form action={hapusModulAction} className="-mt-9 text-right"><input type="hidden" name="id" value={m.id} /><Kirim className="btn btn-sm btn-warn !min-h-10 !px-2.5" aria-label={`Hapus ${m.nama}`}>Hapus</Kirim></form>
                   </li>
                 ))}
               </ol>
@@ -59,6 +68,18 @@ export default async function KelasAdmin({ searchParams }: { searchParams: SP })
                 <div><label className="label text-sm" htmlFor={`n${l.id}`}>Nilai min</label><input id={`n${l.id}`} name="nilaiMin" type="number" min={0} max={100} defaultValue={l.nilaiMin} className="input" /></div>
                 <div><label className="label text-sm" htmlFor={`h${l.id}`}>Hadir min %</label><input id={`h${l.id}`} name="hadirMin" type="number" min={0} max={100} defaultValue={l.hadirMin} className="input" /></div>
                 <Kirim className="btn btn-sm btn-soft !min-h-[52px]">Simpan</Kirim>
+              </form>
+              <form action={ubahLevelAction} className="space-y-2 border-t-2 border-dashed border-line pt-3">
+                <input type="hidden" name="id" value={l.id} />
+                <p className="text-sm font-black">Ubah level</p>
+                <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-2">
+                  <input name="nama" defaultValue={l.nama} required aria-label="Nama level" className="input" />
+                  <input name="mapel" defaultValue={l.mapel} required list="daftarMapel" aria-label="Mata pelajaran" className="input" />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <Kirim name="aksi" value="simpan" className="btn btn-sm btn-soft">Simpan level</Kirim>
+                  <Kirim name="aksi" value="hapus" className="btn btn-sm btn-warn">Hapus level</Kirim>
+                </div>
               </form>
             </div>
           </details>

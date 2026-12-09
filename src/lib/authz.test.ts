@@ -485,3 +485,49 @@ describe("biodata anak", () => {
     await expect(d.rekapBiodata(db, ortu)).rejects.toThrow(d.AccessError);
   });
 });
+
+describe("SPP per siswa & edit level/modul", () => {
+  it("tagihan memakai SPP khusus anak; nominal tagihan belum lunas bisa diubah/dihapus", async () => {
+    const admin = sess(s.admin);
+    await d.aturSppMurid(db, admin, s.murid[0].id, 300000);
+    await d.aturSppMurid(db, admin, s.murid[1].id, 175000);
+    await expect(d.aturSppMurid(db, admin, s.murid[0].id, -5)).rejects.toThrow(d.RuleError);
+    await expect(d.aturSppMurid(db, sess(s.tutors[0]), s.murid[0].id, 1)).rejects.toThrow(d.AccessError);
+    await d.buatTagihan(db, admin, { periode: "2027-05", jumlah: 250000, jatuhTempo: "2027-05-10" });
+    const t = (await d.listTagihan(db, admin)).filter((x) => x.periode === "2027-05");
+    expect(t.find((x) => x.muridId === s.murid[0].id)?.jumlah).toBe(300000);
+    expect(t.find((x) => x.muridId === s.murid[1].id)?.jumlah).toBe(175000);
+    expect(t.find((x) => x.muridId === s.murid[2].id)?.jumlah).toBe(250000);
+    const tid = t.find((x) => x.muridId === s.murid[2].id)!.id;
+    await d.ubahNominalTagihan(db, admin, tid, 200000);
+    expect((await d.listTagihan(db, admin)).find((x) => x.id === tid)?.jumlah).toBe(200000);
+    await d.hapusTagihan(db, admin, tid);
+    expect((await d.listTagihan(db, admin)).some((x) => x.id === tid)).toBe(false);
+    await d.aturSppMurid(db, admin, s.murid[1].id, null);
+    await d.buatTagihan(db, admin, { periode: "2027-06", jumlah: 250000, jatuhTempo: "2027-06-10" });
+    expect((await d.listTagihan(db, admin)).find((x) => x.periode === "2027-06" && x.muridId === s.murid[1].id)?.jumlah).toBe(250000);
+  });
+
+  it("level bisa diubah nama/mapel, dihapus bila kosong; modul bisa diubah dan digeser", async () => {
+    const admin = sess(s.admin);
+    const lv = await d.buatLevel(db, admin, { nama: "Coba Lv", mapel: "Baca" });
+    await d.buatModul(db, admin, lv, "Satu");
+    await d.buatModul(db, admin, lv, "Dua");
+    let st = (await d.strukturBelajar(db, admin)).level.find((l) => l.id === lv)!;
+    await d.geserModul(db, admin, st.modul[1].id, "naik");
+    await d.ubahModul(db, admin, st.modul[0].id, "Satu (baru)");
+    st = (await d.strukturBelajar(db, admin)).level.find((l) => l.id === lv)!;
+    expect(st.modul.map((m) => m.nama)).toEqual(["Dua", "Satu (baru)"]);
+    await d.ubahLevel(db, admin, lv, { nama: "Coba Lv 2", mapel: "Tulis" });
+    expect((await d.daftarLevel(db, admin)).find((l) => l.id === lv)).toMatchObject({ nama: "Coba Lv 2", mapel: "Tulis" });
+    await expect(d.ubahLevel(db, admin, lv, { nama: "Baca Lv 1", mapel: "Baca" })).rejects.toThrow(d.RuleError); // nama dobel
+    const anak = await d.tambahAnak(db, admin, { nama: "Uji Level" });
+    await d.naikLevel(db, admin, anak, lv);
+    await expect(d.hapusLevel(db, admin, lv)).rejects.toThrow(/Masih ada murid/);
+    await d.arsipkanMurid(db, admin, anak);
+    await db.delete((await import("@/db/schema")).muridLevel).where(eq((await import("@/db/schema")).muridLevel.muridId, anak));
+    await d.hapusLevel(db, admin, lv);
+    expect((await d.daftarLevel(db, admin)).some((l) => l.id === lv)).toBe(false);
+    await expect(d.hapusLevel(db, sess(s.tutors[0]), s.levels[0].id)).rejects.toThrow(d.AccessError);
+  });
+});
