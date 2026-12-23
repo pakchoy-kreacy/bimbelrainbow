@@ -1406,3 +1406,18 @@ export async function simpanFotoAnak(db: DB, u: SessionUser, muridId: number, ku
   await audit(db, u, "foto_anak", "murid", m.id);
   return m.fotoFile;
 }
+
+/** Ganti nama akun guru/admin (nama dipakai saat masuk dan di semua halaman). */
+export async function ubahNamaAkun(db: DB, u: SessionUser, userId: number, namaBaru: string) {
+  butuhPeran(u, "admin");
+  const nama = normalNama(namaBaru);
+  if (!nama) throw new RuleError("Nama wajib diisi.");
+  const [a] = await db.select().from(users).where(and(eq(users.id, userId), eq(users.cabangId, u.cabangId)));
+  if (!a) throw new AccessError("Akun tidak ditemukan.");
+  if (a.role === "ortu") throw new RuleError("Nama akun anak diubah lewat Data murid.");
+  const [sama] = await db.select({ id: users.id }).from(users)
+    .where(and(eq(users.cabangId, u.cabangId), sql`lower(${users.nama}) = lower(${nama})`, sql`${users.id} <> ${a.id}`));
+  if (sama) throw new RuleError(`Nama "${nama}" sudah dipakai akun lain.`);
+  await db.update(users).set({ nama, updatedAt: new Date() }).where(eq(users.id, a.id));
+  await audit(db, u, "ubah_nama_akun", "users", a.id, { dari: a.nama, ke: nama });
+}

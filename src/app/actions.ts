@@ -194,7 +194,7 @@ export async function buatAkunAction(f: FormData) {
       role: role === "tutor" || role === "admin" ? role : "ortu", nama: str(f, "nama"),
       hp: str(f, "hp") || null, whatsapp: str(f, "whatsapp") || null,
     });
-    return `Akun "${str(f, "nama")}" dibuat. PIN awal 123456, cadangan 67890.`;
+    return `Akun "${str(f, "nama")}" dibuat. PIN awal 123456.`;
   });
 }
 
@@ -348,10 +348,10 @@ export async function anggotaKelasAction(f: FormData) {
   await jalankan(KL, ["admin"], async (u, db) => {
     if (str(f, "aksi") === "keluar") {
       await d.keluarkanDariKelas(db, u, num(f, "kelasId"), num(f, "muridId"));
-      return "Murid dikeluarkan dari kelas.";
+      return "Murid dikeluarkan dari sesi.";
     }
     await d.masukkanKeKelas(db, u, num(f, "kelasId"), num(f, "muridId"));
-    return "Murid dimasukkan ke kelas.";
+    return "Murid dimasukkan ke sesi.";
   });
 }
 
@@ -569,5 +569,12 @@ export async function fotoAnakAction(f: FormData) {
     const lama = await d.simpanFotoAnak(db, u, anak, kunci);
     if (lama) await hapusFile(lama).catch(() => {});
     return "Foto anak tersimpan.";
+  });
+}
+
+export async function ubahNamaAkunAction(f: FormData) {
+  await jalankan("/admin/akun", ["admin"], async (u, db) => {
+    await d.ubahNamaAkun(db, u, num(f, "id"), str(f, "nama"));
+    return `Nama diganti menjadi "${str(f, "nama").trim()}". Masuk berikutnya pakai nama baru.`;
   });
 }

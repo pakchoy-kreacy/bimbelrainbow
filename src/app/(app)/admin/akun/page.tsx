@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Kirim } from "@/components/kirim";
-import { aturPinAction, buatAkunAction } from "@/app/actions";
+import { aturPinAction, buatAkunAction, ubahNamaAkunAction } from "@/app/actions";
 import { getDb } from "@/db";
 import { listAkun } from "@/lib/data";
 import { requireUser } from "@/lib/session";
@@ -92,6 +92,13 @@ export default async function Akun({ searchParams }: { searchParams: SP }) {
                     <Kirim className="btn btn-soft !px-4">Simpan</Kirim>
                   </div>
                 </form>
+                {a.role !== "ortu" && (
+                  <form action={ubahNamaAkunAction} className="flex gap-2 bg-bg px-4 pb-4">
+                    <input type="hidden" name="id" value={a.id} />
+                    <input name="nama" defaultValue={a.nama} required aria-label={`Nama baru ${a.nama}`} className="input min-w-0 flex-1" />
+                    <Kirim className="btn btn-soft !px-4">Ganti nama</Kirim>
+                  </form>
+                )}
               </details>
             </li>
           ))}
