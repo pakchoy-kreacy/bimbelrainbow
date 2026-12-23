@@ -119,7 +119,7 @@ export default async function TagihanAdmin({ searchParams }: { searchParams: SP 
                       <Kirim name="aksi" value="hapus" className="btn btn-warn !px-4">Hapus</Kirim>
                     </form>
                   )}
-                  {t.status === "lunas" && <p className="text-sm font-bold text-mint">Sudah lunas. Terima kasih!</p>}
+                  {t.status === "lunas" && <a href={`/kwitansi/${t.id}`} className="btn btn-soft block w-full text-center">Lihat kwitansi</a>}
                 </div>
               </details>
             </li>

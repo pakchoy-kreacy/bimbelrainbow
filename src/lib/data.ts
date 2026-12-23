@@ -1376,3 +1376,24 @@ export async function catatPertemuan(db: DB, u: SessionUser, p: { muridId: numbe
   }
   await audit(db, u, "catat_pertemuan", "murid", m.id, { modul: ids });
 }
+
+// ---------- Kwitansi digital ----------
+
+/** Data kwitansi untuk tagihan yang sudah lunas (ortu: anaknya sendiri; admin: semua). */
+export async function dataKwitansi(db: DB, u: SessionUser, tagihanId: number) {
+  if (u.role === "tutor") throw new AccessError("Tidak punya akses.");
+  const t = await tagihanUntuk(db, u, tagihanId);
+  if (t.status !== "lunas") throw new RuleError("Kwitansi tersedia setelah pembayaran lunas.");
+  const [m] = await db.select({ nama: murid.nama }).from(murid).where(eq(murid.id, t.muridId));
+  const [p] = await db.select({ metode: pembayaran.metode, tgl: pembayaran.diverifikasiAt, oleh: users.nama })
+    .from(pembayaran).leftJoin(users, eq(users.id, pembayaran.diverifikasiOleh))
+    .where(and(eq(pembayaran.tagihanId, t.id), eq(pembayaran.status, "disetujui")))
+    .orderBy(desc(pembayaran.diverifikasiAt)).limit(1);
+  const cab = await infoCabang(db, u);
+  return {
+    nomor: `RK/${t.periode.replace("-", "/")}/${String(t.id).padStart(4, "0")}`,
+    murid: m?.nama ?? "-", periode: t.periode, jumlah: t.jumlah,
+    tunai: p?.metode === "tunai", tanggal: p?.tgl ?? t.updatedAt, penerima: p?.oleh ?? null,
+    bimbel: cab?.nama ?? "Rainbow Kids", alamat: cab?.alamat ?? null,
+  };
+}

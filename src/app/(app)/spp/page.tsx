@@ -51,6 +51,9 @@ export default async function Spp({ searchParams }: { searchParams: SP }) {
               <div className="text-right"><div className="text-lg font-black">{rupiah(t.jumlah)}</div>
                 <span className={`rounded-full px-3 py-1 text-xs font-black ${WARNA[t.status]}`}>{LABEL[t.status]}</span></div>
             </div>
+            {t.status === "lunas" && (
+              <a href={`/kwitansi/${t.id}`} className="btn btn-soft block w-full text-center">Lihat & unduh kwitansi</a>
+            )}
             {t.status === "belum" && (
               <form action={buktiAction} className="space-y-2">
                 <input type="hidden" name="tagihanId" value={t.id} /><input type="hidden" name="anak" value={aktif!.id} />
