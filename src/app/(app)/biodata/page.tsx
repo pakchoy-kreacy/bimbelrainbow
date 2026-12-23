@@ -39,7 +39,6 @@ export default async function Biodata({ searchParams }: { searchParams: SP }) {
           <div><label className="label" htmlFor="anakKe">Anak ke-</label><input id="anakKe" name="anakKe" type="number" min={1} max={20} defaultValue={b?.anakKe ?? ""} className="input" /></div>
         </div>
         <div><label className="label" htmlFor="noAkta">Nomor akta kelahiran</label><input id="noAkta" name="noAkta" defaultValue={f("noAkta")} className="input" /></div>
-        <div><label className="label" htmlFor="sekolah">Sekolah / TK saat ini</label><input id="sekolah" name="sekolah" defaultValue={f("sekolah")} className="input" /></div>
 
         <h2 className="pt-2 font-black">Data orang tua</h2>
         <div className="grid grid-cols-2 gap-2">

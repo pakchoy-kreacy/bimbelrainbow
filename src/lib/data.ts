@@ -1225,7 +1225,7 @@ export async function simpanBiodata(db: DB, u: SessionUser, muridId: number, p: 
     namaLengkap, tempatLahir, tglLahir: p.tglLahir, jenisKelamin: p.jenisKelamin, agama: teks(p.agama), anakKe: p.anakKe ?? null,
     noAkta: teks(p.noAkta), namaAyah: teks(p.namaAyah), namaIbu: teks(p.namaIbu), pekerjaanAyah: teks(p.pekerjaanAyah),
     pekerjaanIbu: teks(p.pekerjaanIbu), hpAyah: p.hpAyah ? normalisasiHp(p.hpAyah) : null, hpIbu: p.hpIbu ? normalisasiHp(p.hpIbu) : null,
-    alamat: p.alamat?.trim() || null, sekolah: teks(p.sekolah), diisiOleh: u.id, updatedAt: new Date(),
+    alamat: p.alamat?.trim() || null, diisiOleh: u.id, updatedAt: new Date(),
   };
   await db.insert(biodataMurid).values({ muridId: m.id, ...nilai })
     .onConflictDoUpdate({ target: biodataMurid.muridId, set: nilai });

@@ -465,7 +465,7 @@ export async function simpanBiodataAction(f: FormData) {
       namaLengkap: str(f, "namaLengkap"), tempatLahir: str(f, "tempatLahir"), tglLahir: str(f, "tglLahir"),
       jenisKelamin: str(f, "jenisKelamin"), agama: str(f, "agama"), anakKe: ak > 0 ? ak : null, noAkta: str(f, "noAkta"),
       namaAyah: str(f, "namaAyah"), namaIbu: str(f, "namaIbu"), pekerjaanAyah: str(f, "pekerjaanAyah"), pekerjaanIbu: str(f, "pekerjaanIbu"),
-      hpAyah: str(f, "hpAyah"), hpIbu: str(f, "hpIbu"), alamat: str(f, "alamat"), sekolah: str(f, "sekolah"),
+      hpAyah: str(f, "hpAyah"), hpIbu: str(f, "hpIbu"), alamat: str(f, "alamat"),
     });
     if (u.role === "ortu") {
       const { idAdmin } = await import("@/lib/push");
