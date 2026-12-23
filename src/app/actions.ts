@@ -555,3 +555,19 @@ export async function pertemuanAction(f: FormData) {
     return "Tersimpan. Orang tua langsung bisa melihat perkembangannya.";
   });
 }
+
+export async function fotoAnakAction(f: FormData) {
+  const anak = num(f, "anak");
+  await jalankan(`/beranda?anak=${anak}`, ["ortu", "admin"], async (u, db) => {
+    const file = f.get("foto");
+    if (!(file instanceof File) || file.size === 0) throw new d.RuleError("Pilih foto anak.");
+    const ext = TIPE[file.type];
+    if (!ext) throw new d.RuleError("Foto harus berupa gambar JPG, PNG, atau WebP.");
+    if (file.size > 3 * 1024 * 1024) throw new d.RuleError("Ukuran foto maksimal 3 MB.");
+    const kunci = `foto-anak/${anak}-${Date.now()}.${ext}`;
+    await simpanFile(kunci, Buffer.from(await file.arrayBuffer()), file.type);
+    const lama = await d.simpanFotoAnak(db, u, anak, kunci);
+    if (lama) await hapusFile(lama).catch(() => {});
+    return "Foto anak tersimpan.";
+  });
+}

@@ -64,6 +64,13 @@
       "when": 1796789004948,
       "tag": "0008_bouncy_polaris",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798014137438,
+      "tag": "0009_sturdy_the_hand",
+      "breakpoints": true
     }
   ]
 }

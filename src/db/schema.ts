@@ -91,6 +91,8 @@ export const murid = pgTable("murid", {
   levelId: integer("level_id").references(() => levels.id),
   /** SPP bulanan khusus anak ini (rupiah); null = pakai nominal umum saat buat tagihan. */
   sppBulanan: integer("spp_bulanan"),
+  /** Kunci file foto profil anak di penyimpanan (null = belum ada foto). */
+  fotoFile: text("foto_file"),
   aktif: boolean("aktif").default(true).notNull(),
   ...stamps,
 });

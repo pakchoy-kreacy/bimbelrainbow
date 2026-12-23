@@ -1,3 +1,4 @@
+import { FotoAnak } from "@/components/foto-anak";
 import Image from "next/image";
 import Link from "next/link";
 import { getDb } from "@/db";
@@ -56,8 +57,9 @@ export default async function Beranda({ searchParams }: { searchParams: SP }) {
           <h1 className="mt-0.5 pr-24 text-[1.55rem] font-black leading-tight">
             {aktif ? `Semangat belajar, ${aktif.nama}!` : "Selamat datang!"}
           </h1>
-          <Image src="/brand/bintang.png" alt="" width={96} height={96}
-            className="absolute -top-1 right-4 h-[5.5rem] w-[5.5rem] rotate-6 rounded-[1.6rem] border-4 border-white shadow-md" />
+          {aktif ? <FotoAnak anakId={aktif.id} ada={!!aktif.fotoFile} versi={aktif.fotoFile ?? ""} bisaUbah={!u.intip} />
+            : <Image src="/brand/bintang.png" alt="" width={96} height={96}
+              className="absolute -top-1 right-4 h-[5.5rem] w-[5.5rem] rotate-6 rounded-[1.6rem] border-4 border-white shadow-md" />}
         </div>
         {p ? (
           <div className="space-y-4 p-5">

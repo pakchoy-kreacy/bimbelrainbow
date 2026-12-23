@@ -1,0 +1,1 @@
+ALTER TABLE "murid" ADD COLUMN "foto_file" text;

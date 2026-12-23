@@ -1397,3 +1397,12 @@ export async function dataKwitansi(db: DB, u: SessionUser, tagihanId: number) {
     bimbel: cab?.nama ?? "Rainbow Kids", alamat: cab?.alamat ?? null,
   };
 }
+
+/** Pasang foto profil anak (ortu untuk anaknya, admin untuk semua). Mengembalikan kunci foto lama. */
+export async function simpanFotoAnak(db: DB, u: SessionUser, muridId: number, kunci: string) {
+  butuhPeran(u, "ortu", "admin");
+  const m = await getMurid(db, u, muridId);
+  await db.update(murid).set({ fotoFile: kunci, updatedAt: new Date() }).where(eq(murid.id, m.id));
+  await audit(db, u, "foto_anak", "murid", m.id);
+  return m.fotoFile;
+}
