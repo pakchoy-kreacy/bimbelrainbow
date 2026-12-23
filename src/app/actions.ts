@@ -526,6 +526,7 @@ export async function sppMuridAction(f: FormData) {
 export async function ubahTagihanAction(f: FormData) {
   await jalankan("/admin/tagihan", ["admin"], async (u, db) => {
     if (str(f, "aksi") === "hapus") { await d.hapusTagihan(db, u, num(f, "id")); return "Tagihan dihapus."; }
+    if (str(f, "aksi") === "batal") { await d.batalLunas(db, u, num(f, "id")); return "Status lunas dibatalkan. Tagihan kembali belum bayar."; }
     await d.ubahNominalTagihan(db, u, num(f, "id"), rupiahKeAngka(str(f, "jumlah")));
     return "Nominal tagihan diubah.";
   });

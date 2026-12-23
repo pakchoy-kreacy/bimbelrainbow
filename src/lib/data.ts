@@ -1259,7 +1259,6 @@ export async function ubahNominalTagihan(db: DB, u: SessionUser, tagihanId: numb
   butuhPeran(u, "admin");
   if (!Number.isInteger(jumlah) || jumlah <= 0) throw new RuleError("Nominal tidak valid.");
   const t = await tagihanUntuk(db, u, tagihanId);
-  if (t.status === "lunas") throw new RuleError("Tagihan yang sudah lunas tidak bisa diubah.");
   await db.update(tagihan).set({ jumlah, updatedAt: new Date() }).where(eq(tagihan.id, t.id));
   await audit(db, u, "ubah_nominal_tagihan", "tagihan", t.id, { dari: t.jumlah, ke: jumlah });
 }
@@ -1420,4 +1419,15 @@ export async function ubahNamaAkun(db: DB, u: SessionUser, userId: number, namaB
   if (sama) throw new RuleError(`Nama "${nama}" sudah dipakai akun lain.`);
   await db.update(users).set({ nama, updatedAt: new Date() }).where(eq(users.id, a.id));
   await audit(db, u, "ubah_nama_akun", "users", a.id, { dari: a.nama, ke: nama });
+}
+
+/** Batalkan status lunas (salah tandai/salah nominal): tagihan kembali "belum bayar". */
+export async function batalLunas(db: DB, u: SessionUser, tagihanId: number) {
+  butuhPeran(u, "admin");
+  const t = await tagihanUntuk(db, u, tagihanId);
+  if (t.status !== "lunas") throw new RuleError("Tagihan ini belum lunas.");
+  await db.update(pembayaran).set({ status: "ditolak", catatan: "Lunas dibatalkan admin", updatedAt: new Date() })
+    .where(and(eq(pembayaran.tagihanId, t.id), eq(pembayaran.status, "disetujui")));
+  await db.update(tagihan).set({ status: "belum", updatedAt: new Date() }).where(eq(tagihan.id, t.id));
+  await audit(db, u, "batal_lunas", "tagihan", t.id);
 }
