@@ -1454,3 +1454,42 @@ export async function hapusMurid(db: DB, u: SessionUser, id: number) {
   await audit(db, u, "hapus_murid", "murid", m.id, { nama: m.nama });
   return { nama: m.nama, fotoFile: m.fotoFile };
 }
+
+/**
+ * Gabungkan murid dobel ke murid asli: semua riwayat dipindah ke murid asli, lalu murid dobel dihapus.
+ * Bila keduanya punya data yang sama (mis. absen di tanggal yang sama), data murid asli yang dipakai.
+ */
+export async function gabungMurid(db: DB, u: SessionUser, dariId: number, keId: number) {
+  butuhPeran(u, "admin");
+  if (dariId === keId) throw new RuleError("Pilih murid lain sebagai tujuan.");
+  const dari = await getMurid(db, u, dariId);
+  const ke = await getMurid(db, u, keId);
+  const pindah = async (tabel: string, kunci: string[]) => {
+    const bentrok = kunci[0] === "*"
+      ? sql.raw(` and not exists (select 1 from ${tabel} x where x.murid_id = ${ke.id})`)
+      : kunci.length
+      ? sql.raw(` and not exists (select 1 from ${tabel} x where x.murid_id = ${ke.id} and ${kunci.map((k) => `x.${k} = ${tabel}.${k}`).join(" and ")})`)
+      : sql.raw("");
+    await db.execute(sql`update ${sql.raw(tabel)} set murid_id = ${ke.id} where murid_id = ${dari.id}${bentrok}`);
+    await db.execute(sql`delete from ${sql.raw(tabel)} where murid_id = ${dari.id}`);
+  };
+  await pindah("absensi", ["kelas_id", "tanggal"]);
+  await pindah("kemajuan_modul", ["modul_id"]);
+  await pindah("tes_nilai", []);
+  await pindah("pengajuan_izin", []);
+  await pindah("catatan_tutor", []);
+  await pindah("kelas_murid", ["kelas_id"]);
+  await pindah("murid_level", ["mapel"]);
+  await pindah("biodata_murid", ["*"]);
+  // Tagihan: pindahkan yang periodenya belum ada di murid asli; sisanya dihapus beserta pembayarannya.
+  await db.execute(sql`update tagihan set murid_id = ${ke.id} where murid_id = ${dari.id}
+    and not exists (select 1 from tagihan x where x.murid_id = ${ke.id} and x.periode = tagihan.periode)`);
+  await db.execute(sql`delete from pembayaran where tagihan_id in (select id from tagihan where murid_id = ${dari.id})`);
+  await db.execute(sql`delete from tagihan where murid_id = ${dari.id}`);
+  if (!ke.fotoFile && dari.fotoFile) await db.update(murid).set({ fotoFile: dari.fotoFile }).where(eq(murid.id, ke.id));
+  await db.delete(murid).where(eq(murid.id, dari.id));
+  const [lain] = await db.select({ id: murid.id }).from(murid).where(eq(murid.ortuId, dari.ortuId)).limit(1);
+  if (!lain) await db.update(users).set({ aktif: false, updatedAt: new Date() }).where(eq(users.id, dari.ortuId));
+  await audit(db, u, "gabung_murid", "murid", ke.id, { dari: dari.nama, dariId: dari.id });
+  return { dari: dari.nama, ke: ke.nama, fotoFile: ke.fotoFile ? dari.fotoFile : null };
+}

@@ -587,3 +587,11 @@ export async function hapusMuridAction(f: FormData) {
     return `${nama} dihapus.`;
   });
 }
+
+export async function gabungMuridAction(f: FormData) {
+  await jalankan("/admin/murid", ["admin"], async (u, db) => {
+    const r = await d.gabungMurid(db, u, num(f, "id"), num(f, "keId"));
+    if (r.fotoFile) await hapusFile(r.fotoFile).catch(() => {});
+    return `${r.dari} digabung ke ${r.ke}. Absen, nilai, dan SPP-nya sekarang ada di ${r.ke}.`;
+  });
+}

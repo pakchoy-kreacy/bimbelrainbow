@@ -1,3 +1,4 @@
+import { Toast } from "./toast";
 import Link from "next/link";
 import { Ikon } from "./icons";
 import { Ikon3D, type NamaIkon3D } from "./ikon3d";
@@ -6,11 +7,7 @@ export type SP = Promise<{ err?: string; msg?: string; anak?: string; buka?: str
 
 export function Flash({ err, msg }: { err?: string; msg?: string }) {
   if (!err && !msg) return null;
-  return (
-    <div role="status" className={`rounded-2xl px-4 py-3 font-bold ${err ? "bg-[#ffe4e4] text-[#b42318]" : "bg-mint-soft text-[#146c43]"}`}>
-      {err ?? msg}
-    </div>
-  );
+  return <Toast err={err} msg={msg} />;
 }
 
 export function Title({ children, back, ikon }: { children: React.ReactNode; back?: string; ikon?: NamaIkon3D }) {

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { InputTanggal } from "@/components/input-tanggal";
 import { PilihFile } from "@/components/pilih-file";
 import { Kirim } from "@/components/kirim";
-import { sppMuridAction, arsipMuridAction, hapusMuridAction, buatMuridAction, imporAction } from "@/app/actions";
+import { sppMuridAction, arsipMuridAction, hapusMuridAction, gabungMuridAction, buatMuridAction, imporAction } from "@/app/actions";
 import { getDb } from "@/db";
 import { listKelas, listMurid, rekapBiodata } from "@/lib/data";
 import { requireUser } from "@/lib/session";
@@ -10,19 +10,32 @@ import { PANDUAN_KOLOM } from "@/lib/excel";
 import { Flash, Title, rupiah, type SP } from "@/components/ui";
 import { Ikon } from "@/components/icons";
 
+const kunciNama = (n: string) => n.toLowerCase().replace(/[^a-z0-9]/g, "");
+
 export default async function MuridPage({ searchParams }: { searchParams: SP }) {
   const u = await requireUser("admin");
   const sp = await searchParams;
   const db = getDb();
   const [murid, kelas, bio] = await Promise.all([listMurid(db, u), listKelas(db, u), rekapBiodata(db, u)]);
   const lengkap = new Set(bio.filter((r) => r.b).map((r) => r.muridId));
+  // Nama dobel: sama bila huruf & angkanya sama (abaikan titik, spasi, besar kecil huruf).
+  const grup = new Map<string, typeof murid>();
+  for (const m of murid) grup.set(kunciNama(m.nama), [...(grup.get(kunciNama(m.nama)) ?? []), m]);
+  const dobel: [typeof murid[number], typeof murid[number]][] = [];
+  for (const g of grup.values()) {
+    if (g.length < 2) continue;
+    const skor = (m: typeof murid[number]) => (lengkap.has(m.id) ? 0 : 2) + (/[.,;]$/.test(m.nama) ? 1 : 0);
+    const [ke, ...sisa] = [...g].sort((a, b) => skor(a) - skor(b) || a.id - b.id);
+    for (const dari of sisa) dobel.push([dari, ke]);
+  }
   return (
     <>
       <Title back="/admin" ikon="anak">Data murid</Title>
       <Flash err={sp.err} msg={sp.msg} />
 
-      <form action={imporAction} className="card space-y-3 p-5">
-        <h2 className="text-lg font-black">Impor dari Excel</h2>
+      <details className="card p-5" open={murid.length === 0}>
+        <summary className="cursor-pointer text-lg font-black">Impor dari Excel</summary>
+      <form action={imporAction} className="mt-3 space-y-3">
         <ol className="space-y-1 text-sm font-semibold">
           <li><b>1.</b> Unduh template, isi lembar <b>Murid</b> (satu baris satu anak).</li>
           <li><b>2.</b> Simpan sebagai .xlsx, lalu pilih file di bawah dan ketuk Impor.</li>
@@ -40,6 +53,7 @@ export default async function MuridPage({ searchParams }: { searchParams: SP }) 
         <PilihFile name="excel" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" label="Pilih file Excel (.xlsx)" ikon="catatan" />
         <Kirim className="btn w-full">Impor</Kirim>
       </form>
+      </details>
 
       <details className="card p-5">
         <summary className="cursor-pointer text-lg font-black">Tambah satu murid</summary>
@@ -61,6 +75,25 @@ export default async function MuridPage({ searchParams }: { searchParams: SP }) 
         </div>
         <a href="/api/biodata" className="btn btn-sm shrink-0"><Ikon n="unduh" /> Rekap Excel</a>
       </section>
+      {dobel.length > 0 && (
+        <section className="card space-y-3 border-2 border-sun p-4">
+          <div>
+            <h2 className="font-black">{dobel.length} nama terlihat dobel</h2>
+            <p className="text-sm font-semibold text-muted">Gabungkan agar absen, nilai, dan SPP-nya pindah ke nama yang benar, lalu nama dobel hilang.</p>
+          </div>
+          <ul className="space-y-2">
+            {dobel.map(([dari, ke]) => (
+              <li key={dari.id}>
+                <form action={gabungMuridAction} className="flex items-center gap-2 rounded-2xl bg-bg p-2 pl-3">
+                  <input type="hidden" name="id" value={dari.id} /><input type="hidden" name="keId" value={ke.id} />
+                  <span className="min-w-0 flex-1 text-sm font-bold"><b className="text-[#b42318]">{dari.nama}</b> → <b>{ke.nama}</b></span>
+                  <Kirim konfirmasi={`Gabungkan "${dari.nama}" ke "${ke.nama}"? Nama "${dari.nama}" akan hilang.`} className="btn btn-sm btn-sun shrink-0">Gabungkan</Kirim>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <h2 className="font-black">{murid.length} murid aktif</h2>
       {murid.length === 0 && <p className="card p-4 font-semibold text-muted">Belum ada murid. Mulai dengan impor Excel di atas.</p>}
       {murid.length > 0 && (
@@ -92,6 +125,18 @@ export default async function MuridPage({ searchParams }: { searchParams: SP }) 
                       <Kirim className="btn !px-4">Simpan</Kirim>
                     </div>
                   </form>
+                  {murid.length > 1 && (
+                    <form action={gabungMuridAction} className="space-y-1">
+                      <input type="hidden" name="id" value={m.id} />
+                      <label className="label text-sm" htmlFor={`gabung-${m.id}`}>Nama dobel? Gabungkan ke</label>
+                      <div className="flex gap-2">
+                        <select id={`gabung-${m.id}`} name="keId" className="input min-w-0 flex-1" defaultValue={kunciNama(m.nama) && murid.find((x) => x.id !== m.id && kunciNama(x.nama) === kunciNama(m.nama))?.id}>
+                          {murid.filter((x) => x.id !== m.id).map((x) => <option key={x.id} value={x.id}>{x.nama}</option>)}
+                        </select>
+                        <Kirim konfirmasi={`Gabungkan "${m.nama}" ke murid yang dipilih? Nama "${m.nama}" akan hilang.`} className="btn btn-sun !px-4">Gabungkan</Kirim>
+                      </div>
+                    </form>
+                  )}
                   <div className="flex items-center justify-between gap-3">
                     <form action={hapusMuridAction}><input type="hidden" name="id" value={m.id} /><Kirim konfirmasi={`Hapus ${m.nama} permanen? Pakai ini hanya untuk nama dobel.`} className="text-sm font-black text-[#b42318] underline">Hapus (nama dobel)</Kirim></form>
                     <form action={arsipMuridAction}><input type="hidden" name="id" value={m.id} /><Kirim className="text-sm font-black text-[#b42318] underline">Arsipkan (anak keluar)</Kirim></form>

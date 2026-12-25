@@ -76,7 +76,7 @@ export default async function Admin({ searchParams }: { searchParams: SP }) {
 
       <section className="space-y-2">
         <div className="flex items-baseline justify-between">
-          <h2 className="font-black">Kelas ({kelas.length}) · {d.jumlahMurid} murid aktif</h2>
+          <h2 className="font-black">Sesi ({kelas.length}) · {d.jumlahMurid} murid aktif</h2>
           <Link href="/admin/kelas" className="text-sm font-extrabold text-primary">Kelola</Link>
         </div>
         {kelas.length === 0 && <p className="card p-4 font-semibold text-muted">Belum ada kelas. Buat di menu Sesi, atau impor Excel di menu Murid.</p>}
