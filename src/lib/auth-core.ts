@@ -25,7 +25,7 @@ export function normalisasiHp(hp: string) {
   return d;
 }
 
-export const normalNama = (s: string) => s.trim().replace(/\s+/g, " ");
+export const normalNama = (s: string) => s.trim().replace(/\s+/g, " ").replace(/[.,;\s]+$/, "");
 export const validPin = (pin: string) => /^\d{6}$/.test(pin);
 
 export async function hashPin(pin: string) {
