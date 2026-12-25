@@ -1431,3 +1431,26 @@ export async function batalLunas(db: DB, u: SessionUser, tagihanId: number) {
   await db.update(tagihan).set({ status: "belum", updatedAt: new Date() }).where(eq(tagihan.id, t.id));
   await audit(db, u, "batal_lunas", "tagihan", t.id);
 }
+
+/** Hapus permanen murid yang tercatat dobel (belum punya absen, nilai, modul, izin, catatan, atau pembayaran). */
+export async function hapusMurid(db: DB, u: SessionUser, id: number) {
+  butuhPeran(u, "admin");
+  const m = await getMurid(db, u, id);
+  const ada = async (t: typeof absensi | typeof tesNilai | typeof kemajuanModul | typeof pengajuanIzin | typeof catatanTutor) =>
+    (await db.select({ n: sql<number>`count(*)` }).from(t).where(eq(t.muridId, m.id)))[0].n > 0;
+  for (const t of [absensi, tesNilai, kemajuanModul, pengajuanIzin, catatanTutor]) {
+    if (await ada(t)) throw new RuleError(`${m.nama} sudah punya data belajar. Pakai Arsipkan saja agar riwayatnya aman.`);
+  }
+  const tg = await db.select({ id: tagihan.id, status: tagihan.status }).from(tagihan).where(eq(tagihan.muridId, m.id));
+  if (tg.some((t) => t.status !== "belum")) throw new RuleError(`${m.nama} sudah punya pembayaran SPP. Pakai Arsipkan saja.`);
+  if (tg.length) {
+    await db.delete(pembayaran).where(inArray(pembayaran.tagihanId, tg.map((t) => t.id)));
+    await db.delete(tagihan).where(eq(tagihan.muridId, m.id));
+  }
+  await db.delete(kelasMurid).where(eq(kelasMurid.muridId, m.id));
+  await db.delete(murid).where(eq(murid.id, m.id));
+  const [lain] = await db.select({ id: murid.id }).from(murid).where(eq(murid.ortuId, m.ortuId)).limit(1);
+  if (!lain) await db.update(users).set({ aktif: false, updatedAt: new Date() }).where(eq(users.id, m.ortuId));
+  await audit(db, u, "hapus_murid", "murid", m.id, { nama: m.nama });
+  return m.nama;
+}

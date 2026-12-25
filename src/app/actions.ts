@@ -579,3 +579,10 @@ export async function ubahNamaAkunAction(f: FormData) {
     return `Nama diganti menjadi "${str(f, "nama").trim()}". Masuk berikutnya pakai nama baru.`;
   });
 }
+
+export async function hapusMuridAction(f: FormData) {
+  await jalankan("/admin/murid", ["admin"], async (u, db) => {
+    const nama = await d.hapusMurid(db, u, num(f, "id"));
+    return `${nama} dihapus.`;
+  });
+}

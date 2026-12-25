@@ -2,7 +2,7 @@ import Link from "next/link";
 import { InputTanggal } from "@/components/input-tanggal";
 import { PilihFile } from "@/components/pilih-file";
 import { Kirim } from "@/components/kirim";
-import { sppMuridAction, arsipMuridAction, buatMuridAction, imporAction } from "@/app/actions";
+import { sppMuridAction, arsipMuridAction, hapusMuridAction, buatMuridAction, imporAction } from "@/app/actions";
 import { getDb } from "@/db";
 import { listKelas, listMurid, rekapBiodata } from "@/lib/data";
 import { requireUser } from "@/lib/session";
@@ -92,7 +92,10 @@ export default async function MuridPage({ searchParams }: { searchParams: SP }) 
                       <Kirim className="btn !px-4">Simpan</Kirim>
                     </div>
                   </form>
-                  <form action={arsipMuridAction} className="text-right"><input type="hidden" name="id" value={m.id} /><Kirim className="text-sm font-black text-[#b42318] underline">Arsipkan (anak keluar)</Kirim></form>
+                  <div className="flex items-center justify-between gap-3">
+                    <form action={hapusMuridAction}><input type="hidden" name="id" value={m.id} /><Kirim konfirmasi={`Hapus ${m.nama} permanen? Pakai ini hanya untuk nama dobel.`} className="text-sm font-black text-[#b42318] underline">Hapus (nama dobel)</Kirim></form>
+                    <form action={arsipMuridAction}><input type="hidden" name="id" value={m.id} /><Kirim className="text-sm font-black text-[#b42318] underline">Arsipkan (anak keluar)</Kirim></form>
+                  </div>
                 </div>
               </details>
             </li>
