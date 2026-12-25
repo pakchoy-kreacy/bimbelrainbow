@@ -839,7 +839,7 @@ export async function hapusKelas(db: DB, u: SessionUser, id: number) {
   const k = await kelasKelolaan(db, u, id);
   for (const [t, isi] of [[absensi, "catatan absen"], [pengajuanIzin, "pengajuan izin"], [kegiatan, "kegiatan"], [pengumuman, "pengumuman"]] as const) {
     const [ada] = await db.select({ id: t.id }).from(t).where(eq(t.kelasId, id)).limit(1);
-    if (ada) throw new RuleError(`${k.nama} sudah punya ${isi}, jadi tidak bisa dihapus. Ganti nama atau gurunya saja.`);
+    if (ada) throw new RuleError(`${k.nama} sudah punya ${isi}, jadi tidak bisa dihapus. Ketuk pensil untuk mengganti nama atau gurunya.`);
   }
   await db.delete(kelasMurid).where(eq(kelasMurid.kelasId, id));
   await db.delete(jadwal).where(eq(jadwal.kelasId, id));

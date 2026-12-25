@@ -4,6 +4,8 @@ import {
   anggotaKelasAction, buatJadwalAction, buatKelasAction, buatLevelAction, buatModulAction,
   buatSesiStandarAction, ubahLevelAction, ubahModulAction, hapusKelasAction, jadwalAction, hapusModulAction, pasangKurikulumAction, syaratLevelAction, ubahKelasAction,
 } from "@/app/actions";
+import { Ikon } from "@/components/icons";
+import { TombolUbah } from "@/components/tombol-ubah";
 import { Ikon3D } from "@/components/ikon3d";
 import { gayaMapel } from "@/components/mapel";
 import { getDb } from "@/db";
@@ -89,10 +91,29 @@ export default async function KelasAdmin({ searchParams }: { searchParams: Promi
           const bisaMasuk = murid.filter((m) => !k.murid.some((a) => a.muridId === m.id))
             .sort((a, b) => Number(punyaSesi.has(a.id)) - Number(punyaSesi.has(b.id)) || urut(a.nama, b.nama));
           return (
-            <li key={k.id} id={`b${k.id}`} className="scroll-mt-24">
+            <li key={k.id} id={`b${k.id}`} className="relative scroll-mt-24">
+            <div className="absolute right-11 top-3 z-10 flex gap-1.5">
+              <TombolUbah target={`ubah${k.id}`} label={`Ubah sesi ${k.nama}`} />
+              <form action={hapusKelasAction}><input type="hidden" name="id" value={k.id} />
+                {/* Sesi beriwayat: tanpa konfirmasi, server langsung menjelaskan alasannya. */}
+                <Kirim title="Hapus" aria-label={`Hapus sesi ${k.nama}`} className={`grid h-11 w-11 place-items-center rounded-2xl active:scale-90 ${k.riwayat ? "bg-line/60 text-muted" : "bg-[#ffe1e1] text-[#b42318]"}`}
+                  konfirmasi={k.riwayat ? undefined : `Hapus sesi ${k.nama}?${k.murid.length ? ` ${k.murid.length} murid di dalamnya hanya keluar dari sesi, tidak terhapus.` : ""}`}><Ikon n="sampah" className="h-5 w-5" /></Kirim></form>
+            </div>
             <details open={buka === k.id}>
-              <summary className="cursor-pointer px-4 py-3.5"><span className="min-w-0 flex-1"><span className="block truncate font-black">{k.nama}</span><span className="block text-sm font-semibold text-muted">{k.tutor} · {k.murid.length} murid{k.levelId ? ` · ${levelNama.get(k.levelId)}` : ""}</span></span></summary>
+              <summary className="cursor-pointer px-4 py-3.5"><span className="min-w-0 flex-1 pr-28"><span className="block truncate font-black">{k.nama}</span><span className="block text-sm font-semibold text-muted">{k.tutor} · {k.murid.length} murid{k.levelId ? ` · ${levelNama.get(k.levelId)}` : ""}</span></span></summary>
               <div className="space-y-5 bg-bg px-4 pb-4 pt-3">
+                <details className="rounded-2xl bg-white p-3">
+                  <summary className="cursor-pointer font-black text-primary">Ubah nama, guru & level</summary>
+                <form action={ubahKelasAction} id={`ubah${k.id}`} className="mt-3 grid grid-cols-2 gap-2">
+                  <input type="hidden" name="id" value={k.id} />
+                  <input name="nama" defaultValue={k.nama} required aria-label="Nama sesi" className="input col-span-2" />
+                  <select name="tutorId" defaultValue={k.tutorId} aria-label="Guru" className="input">
+                    {!s.tutor.some((t) => t.id === k.tutorId) && <option value={k.tutorId}>{k.tutor}</option>}
+                    {s.tutor.map((t) => <option key={t.id} value={t.id}>{t.nama}</option>)}</select>
+                  <select name="levelId" defaultValue={k.levelId ?? 0} aria-label="Level" className="input"><option value={0}>Tanpa level</option>{s.level.map((l) => <option key={l.id} value={l.id}>{l.nama}</option>)}</select>
+                  <Kirim className="btn btn-sm col-span-2">Simpan</Kirim>
+                </form>
+                </details>
                 <div className="space-y-2">
                   <h3 className="font-extrabold">Murid</h3>
                   {k.murid.length === 0 && <p className="text-sm font-semibold text-muted">Belum ada murid.</p>}
@@ -151,22 +172,6 @@ export default async function KelasAdmin({ searchParams }: { searchParams: Promi
                     </form>
                   </details>
                 </div>
-
-                <form action={ubahKelasAction} className="grid grid-cols-2 gap-2">
-                  <h3 className="col-span-2 font-extrabold">Nama, guru & level</h3>
-                  <input type="hidden" name="id" value={k.id} />
-                  <input name="nama" defaultValue={k.nama} required aria-label="Nama sesi" className="input col-span-2" />
-                  <select name="tutorId" defaultValue={k.tutorId} aria-label="Guru" className="input">
-                    {!s.tutor.some((t) => t.id === k.tutorId) && <option value={k.tutorId}>{k.tutor}</option>}
-                    {s.tutor.map((t) => <option key={t.id} value={t.id}>{t.nama}</option>)}</select>
-                  <select name="levelId" defaultValue={k.levelId ?? 0} aria-label="Level" className="input"><option value={0}>Tanpa level</option>{s.level.map((l) => <option key={l.id} value={l.id}>{l.nama}</option>)}</select>
-                  <Kirim className="btn btn-sm col-span-2">Simpan</Kirim>
-                </form>
-
-                {k.riwayat
-                  ? <p className="text-sm font-semibold text-muted">Sesi ini sudah punya riwayat (absen, izin, atau kegiatan), jadi tidak bisa dihapus. Nama dan gurunya tetap bisa diganti.</p>
-                  : <form action={hapusKelasAction}><input type="hidden" name="id" value={k.id} />
-                      <Kirim konfirmasi={`Hapus sesi ${k.nama}?${k.murid.length ? ` ${k.murid.length} murid di dalamnya hanya keluar dari sesi, tidak terhapus.` : ""}`} className="btn btn-warn w-full">Hapus sesi ini</Kirim></form>}
               </div>
             </details>
             </li>

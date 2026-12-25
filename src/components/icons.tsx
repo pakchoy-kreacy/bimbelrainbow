@@ -21,6 +21,8 @@ const P: Record<string, React.ReactNode> = {
   unduh: <><path d="M12 4.5v10M7.5 10.5 12 15l4.5-4.5" /><path d="M5 19.5h14" /></>,
   pasang: <><rect x="7" y="2.5" width="10" height="19" rx="2.5" /><path d="M12 7.5v6M9.5 11 12 13.5 14.5 11" /><path d="M11 18.5h2" /></>,
   keluar: <><path d="M14 4.5H7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h7" /><path d="m15.5 8.5 3.5 3.5-3.5 3.5M19 12h-9" /></>,
+  pensil: <><path d="m5 19 .9-3.9L15.8 5.2a2 2 0 0 1 2.9 2.9L8.9 18.1z" /><path d="m13.8 7.2 3 3" /></>,
+  sampah: <><path d="M4.5 7h15M9.5 7V4.5h5V7" /><path d="m6.5 7 .9 12a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-12" /><path d="M10.2 11v5.5M13.8 11v5.5" /></>,
   bayar: <><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><path d="M13 13h3v3M20 13v7h-7v-3M16.5 16.5h.01" /></>,
 };
 
