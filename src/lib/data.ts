@@ -1452,5 +1452,5 @@ export async function hapusMurid(db: DB, u: SessionUser, id: number) {
   const [lain] = await db.select({ id: murid.id }).from(murid).where(eq(murid.ortuId, m.ortuId)).limit(1);
   if (!lain) await db.update(users).set({ aktif: false, updatedAt: new Date() }).where(eq(users.id, m.ortuId));
   await audit(db, u, "hapus_murid", "murid", m.id, { nama: m.nama });
-  return m.nama;
+  return { nama: m.nama, fotoFile: m.fotoFile };
 }

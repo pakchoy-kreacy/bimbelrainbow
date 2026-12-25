@@ -582,7 +582,8 @@ export async function ubahNamaAkunAction(f: FormData) {
 
 export async function hapusMuridAction(f: FormData) {
   await jalankan("/admin/murid", ["admin"], async (u, db) => {
-    const nama = await d.hapusMurid(db, u, num(f, "id"));
+    const { nama, fotoFile } = await d.hapusMurid(db, u, num(f, "id"));
+    if (fotoFile) await hapusFile(fotoFile).catch(() => {});
     return `${nama} dihapus.`;
   });
 }
