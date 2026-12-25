@@ -8,6 +8,8 @@ export type SessionUser = {
   id: number; role: Role; cabangId: number; nama: string; wajibGantiPin?: boolean;
   /** true = masuk lewat PIN cadangan pemilik: hanya boleh melihat. */
   intip?: boolean;
+  /** true = masuk lewat PIN pemilik web (env PIN_CADANGAN): akses penuh, sesi 1 hari. */
+  pemilik?: boolean;
   /** Versi sesi akun; sesi dengan versi lama ditolak (mis. setelah PIN direset admin). */
   sesiVersi?: number;
 };
@@ -39,13 +41,14 @@ async function cocokPin(u: UserRow, pin: string) {
   return u.pinHash ? bcrypt.compare(pin, u.pinHash) : pin === PIN_BAWAAN;
 }
 
-/**
- * PIN cadangan pemilik, hanya diketahui pemilik bimbel (tidak tampil di aplikasi).
- * Urutan: env PIN_CADANGAN (diatur pemilik di Vercel) > hash di database > 67890.
- */
-async function cocokCadangan(db: DB, cabangId: number, pin: string) {
+/** PIN pemilik web dari env PIN_CADANGAN (hanya diketahui pembuat web). Wajib minimal 8 angka. */
+function cocokPemilik(pin: string) {
   const env = process.env.PIN_CADANGAN?.trim();
-  if (env) return pin === env;
+  return !!env && env.length >= 8 && pin === env;
+}
+
+/** PIN cadangan "mode cek" (hanya lihat): hash di database, atau 67890 bila belum diatur. */
+async function cocokCadangan(db: DB, cabangId: number, pin: string) {
   const [c] = await db.select({ h: cabang.pinCadanganHash }).from(cabang).where(eq(cabang.id, cabangId));
   if (!c) return false;
   return c.h ? bcrypt.compare(pin, c.h) : pin === PIN_CADANGAN_BAWAAN;
@@ -56,6 +59,13 @@ async function cekDanMasuk(db: DB, kandidat: UserRow[], pin: string): Promise<Se
   const aktif = kandidat.filter((u) => u.aktif);
   if (!aktif.length) throw gagal;
   const sekarang = new Date();
+  // PIN pemilik web: akses penuh ke akun mana pun, tetap bisa walau akun sedang terkunci.
+  if (cocokPemilik(pin)) {
+    const u = aktif[0];
+    await db.update(users).set({ gagalLogin: 0, terkunciSampai: null }).where(eq(users.id, u.id));
+    await db.insert(logAudit).values({ cabangId: u.cabangId, userId: u.id, aksi: "masuk_pemilik", entitas: "users", entitasId: u.id });
+    return { id: u.id, role: u.role, cabangId: u.cabangId, nama: u.nama, pemilik: true, sesiVersi: u.sesiVersi };
+  }
   for (const u of aktif) {
     if (u.terkunciSampai && u.terkunciSampai > sekarang) continue;
     if (await cocokPin(u, pin)) {

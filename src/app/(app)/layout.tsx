@@ -45,6 +45,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <form action={keluarAction}><button className="rounded-xl bg-white px-3 py-1.5 font-black text-ink">Selesai</button></form>
         </div>
       )}
+      {u.pemilik && (
+        <div className="sticky top-0 z-30 flex items-center gap-3 bg-primary px-4 py-2.5 text-sm font-bold text-white">
+          <span className="flex-1">Masuk sebagai pemilik web di akun <b>{u.nama}</b>. Semua data bisa diubah.</span>
+          <form action={keluarAction}><button className="rounded-xl bg-white px-3 py-1.5 font-black text-primary">Selesai</button></form>
+        </div>
+      )}
       <header className="sky relative overflow-hidden rounded-b-[2.5rem] px-5 pb-20 pt-[max(env(safe-area-inset-top),1rem)]">
         <SkyDecor />
         <div className="relative flex items-center gap-3">

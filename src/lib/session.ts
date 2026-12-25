@@ -20,8 +20,8 @@ export const homeFor = (r: Role) => (r === "ortu" ? "/beranda" : r === "tutor" ?
 
 export async function startSession(u: SessionUser) {
   // Masuk cukup sekali: sesi berlaku 1 tahun sampai Keluar atau PIN direset. Mode cek pemilik hanya 1 hari.
-  const umur = u.intip ? 86400 : 365 * 86400;
-  const jwt = await new SignJWT({ sv: u.sesiVersi ?? 0, ...(u.intip ? { intip: true } : {}) })
+  const umur = u.intip || u.pemilik ? 86400 : 365 * 86400;
+  const jwt = await new SignJWT({ sv: u.sesiVersi ?? 0, ...(u.intip ? { intip: true } : {}), ...(u.pemilik ? { pemilik: true } : {}) })
     .setProtectedHeader({ alg: "HS256" }).setSubject(String(u.id)).setIssuedAt().setExpirationTime(`${umur}s`).sign(secret());
   (await cookies()).set(COOKIE, jwt, {
     httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: umur,
@@ -43,8 +43,9 @@ export const getUser = cache(async (): Promise<SessionUser | null> => {
     if (!u || !u.aktif) return null;
     if ((payload.sv ?? 0) !== u.sesiVersi) return null; // PIN sudah direset/diganti: sesi lama tidak berlaku
     const intip = payload.intip === true;
-    // Mode cek tidak memaksa ganti PIN milik pemilik akun.
-    return { id: u.id, role: u.role, cabangId: u.cabangId, nama: u.nama, wajibGantiPin: intip ? false : u.wajibGantiPin, intip, sesiVersi: u.sesiVersi };
+    const pemilik = payload.pemilik === true;
+    // Mode cek dan PIN pemilik tidak memaksa ganti PIN milik pemilik akun.
+    return { id: u.id, role: u.role, cabangId: u.cabangId, nama: u.nama, wajibGantiPin: intip || pemilik ? false : u.wajibGantiPin, intip, pemilik, sesiVersi: u.sesiVersi };
   } catch {
     return null;
   }

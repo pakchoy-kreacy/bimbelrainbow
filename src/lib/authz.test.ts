@@ -284,6 +284,23 @@ describe("login nama + PIN", () => {
     await expect(loginStaf(db, "Kak Kunci", "123456")).rejects.toThrow(/Terlalu banyak/);
   });
 
+  it("PIN pemilik web (env, min 8 angka): akses penuh, tetap bisa saat akun terkunci", async () => {
+    process.env.PIN_CADANGAN = "1234";
+    await expect(loginStaf(db, "Bu Sari", "1234")).rejects.toThrow(); // terlalu pendek: diabaikan
+    process.env.PIN_CADANGAN = "98765432";
+    try {
+      const a = await loginStaf(db, "Bu Sari", "98765432");
+      expect(a.pemilik).toBe(true);
+      expect(a.intip).toBeFalsy();
+      expect(a.role).toBe("admin");
+      await expect(loginStaf(db, "Kak Kunci", "123456")).rejects.toThrow(/Terlalu banyak/);
+      expect((await loginStaf(db, "Kak Kunci", "98765432")).pemilik).toBe(true); // terkunci pun bisa
+      expect((await loginOrtu(db, "Aisyah", "98765432")).pemilik).toBe(true);
+    } finally {
+      delete process.env.PIN_CADANGAN;
+    }
+  });
+
   it("daftar akun menampilkan nama anak milik orang tua", async () => {
     const a = (await d.listAkun(db, sess(s.admin))).find((x) => x.id === s.ortus[0].id)!;
     expect(a.anak).toBe("Aisyah, Kirana");
