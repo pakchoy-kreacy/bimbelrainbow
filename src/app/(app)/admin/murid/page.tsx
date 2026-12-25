@@ -8,6 +8,7 @@ import { listKelas, listMurid, listMuridArsip, rekapBiodata } from "@/lib/data";
 import { requireUser } from "@/lib/session";
 import { PANDUAN_KOLOM } from "@/lib/excel";
 import { Kosong, Flash, Title, rupiah, type SP } from "@/components/ui";
+import { TombolUbah } from "@/components/tombol-ubah";
 import { Ikon } from "@/components/icons";
 
 const kunciNama = (n: string) => n.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -99,25 +100,29 @@ export default async function MuridPage({ searchParams }: { searchParams: SP }) 
       {murid.length > 0 && (
         <ul className="card divide-y divide-line overflow-hidden p-0">
           {murid.map((m) => (
-            <li key={m.id}>
+            <li key={m.id} className="relative">
+              <div className="absolute right-3 top-3 z-10 flex gap-1.5">
+                <TombolUbah target={`ubah-${m.id}`} label={`Ubah ${m.nama}`} />
+                <TombolUbah hapus target={`hapus-${m.id}`} label={`Hapus ${m.nama}`} />
+              </div>
               <details>
                 <summary className="flex cursor-pointer items-center gap-3 px-4 py-3.5 after:hidden">
                   <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary-soft font-black text-primary">{m.nama.charAt(0)}</span>
-                  <span className="min-w-0 flex-1">
+                  <span className="min-w-0 flex-1 pr-24">
                     <span className="block truncate font-black">{m.nama}</span>
                     <span className="flex items-center gap-1.5 text-xs font-bold text-muted">
                       <span className={`h-2 w-2 rounded-full ${lengkap.has(m.id) ? "bg-mint" : "bg-pink"}`} />
                       {lengkap.has(m.id) ? "Biodata lengkap" : "Biodata belum diisi"}
                     </span>
+                    {m.sppBulanan ? <span className="block text-xs font-bold text-muted">SPP {rupiah(m.sppBulanan)}</span> : null}
                   </span>
-                  <span className="shrink-0 text-right text-sm font-black tabular-nums">{m.sppBulanan ? rupiah(m.sppBulanan) : <span className="text-muted">SPP umum</span>}</span>
                 </summary>
                 <div className="space-y-3 bg-bg px-4 pb-4 pt-1">
                   <div className="grid grid-cols-2 gap-2">
                     <Link href={`/anak/${m.id}`} className="btn btn-soft btn-sm">Perkembangan</Link>
                     <Link href={`/biodata?anak=${m.id}`} className="btn btn-soft btn-sm">Biodata</Link>
                   </div>
-                  <form action={ubahNamaMuridAction} className="space-y-1">
+                  <form id={`ubah-${m.id}`} action={ubahNamaMuridAction} className="space-y-1">
                     <input type="hidden" name="id" value={m.id} />
                     <label className="label text-sm" htmlFor={`nama-${m.id}`}>Nama anak (dipakai untuk masuk)</label>
                     <div className="flex gap-2">
@@ -145,10 +150,17 @@ export default async function MuridPage({ searchParams }: { searchParams: SP }) 
                       </div>
                     </form>
                   )}
-                  <div className="flex items-center justify-between gap-3">
-                    <form action={hapusMuridAction}><input type="hidden" name="id" value={m.id} /><Kirim konfirmasi={`Hapus ${m.nama} permanen? Pakai ini hanya untuk nama dobel.`} className="min-h-11 text-sm font-black text-[#b42318] underline">Hapus (nama dobel)</Kirim></form>
-                    <form action={arsipMuridAction}><input type="hidden" name="id" value={m.id} /><Kirim konfirmasi={`Arsipkan ${m.nama}? Orang tuanya tidak bisa masuk sampai diaktifkan lagi.`} className="min-h-11 text-sm font-black text-[#b42318] underline">Arsipkan (anak keluar)</Kirim></form>
-                  </div>
+                  <details className="rounded-2xl bg-white p-3">
+                    <summary className="cursor-pointer font-black text-[#b42318]">Hapus murid</summary>
+                    <div id={`hapus-${m.id}`} className="mt-3 space-y-3">
+                      <form action={arsipMuridAction} className="space-y-1"><input type="hidden" name="id" value={m.id} />
+                        <Kirim konfirmasi={`Arsipkan ${m.nama}? Orang tuanya tidak bisa masuk sampai diaktifkan lagi.`} className="btn btn-sun w-full">Anak keluar: arsipkan</Kirim>
+                        <p className="text-sm font-semibold text-muted">Riwayat tetap tersimpan dan bisa diaktifkan lagi.</p></form>
+                      <form action={hapusMuridAction} className="space-y-1"><input type="hidden" name="id" value={m.id} />
+                        <Kirim konfirmasi={`Hapus ${m.nama} permanen? Data tidak bisa dikembalikan.`} className="btn btn-warn w-full">Salah input: hapus permanen</Kirim>
+                        <p className="text-sm font-semibold text-muted">Hanya bisa bila belum ada absen, nilai, atau pembayaran.</p></form>
+                    </div>
+                  </details>
                 </div>
               </details>
             </li>
