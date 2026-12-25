@@ -1,16 +1,18 @@
 "use client";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 /** Pesan hasil aksi: melayang di atas menu bawah agar selalu terlihat walau halaman sudah digulir. */
 export function Toast({ err, msg }: { err?: string; msg?: string }) {
   const teks = err ?? msg;
+  const kunci = useSearchParams(); // berubah setiap aksi, jadi pesan yang sama pun muncul lagi
   const [buka, setBuka] = useState(true);
   useEffect(() => {
     setBuka(true);
     if (err) return;
     const t = setTimeout(() => setBuka(false), 5000);
     return () => clearTimeout(t);
-  }, [teks, err]);
+  }, [teks, err, kunci]);
   if (!teks || !buka) return null;
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-28 z-50 flex justify-center px-4">

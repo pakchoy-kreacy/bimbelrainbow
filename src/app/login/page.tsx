@@ -71,7 +71,7 @@ export default async function Login({ searchParams }: { searchParams: SP }) {
             )}
             <div>
               <label className="label" htmlFor="pin">PIN</label>
-              <PinInput id="pin" name="pin" />
+              <PinInput id="pin" name="pin" pattern="\d{5,12}" maks={12} />
             </div>
             <Kirim className="btn w-full text-lg">Masuk</Kirim>
             <p className="text-center text-sm font-bold text-muted">

@@ -1,4 +1,4 @@
-import { bacaAction, pengumumanAction } from "@/app/actions";
+import { bacaAction, koreksiPengumumanAction, pengumumanAction } from "@/app/actions";
 import { Kirim } from "@/components/kirim";
 import { getDb } from "@/db";
 import { listKelas, listPengumuman } from "@/lib/data";
@@ -16,8 +16,9 @@ export default async function Pengumuman({ searchParams }: { searchParams: SP })
       <Title back={u.role === "ortu" ? "/beranda" : undefined} ikon="toa">Pengumuman</Title>
       <Flash err={sp.err} msg={sp.msg} />
       {u.role !== "ortu" && (
-        <form action={pengumumanAction} className="card space-y-3 p-5">
-          <h2 className="font-extrabold">Buat pengumuman</h2>
+        <details className="card p-5" open={daftar.length === 0}>
+          <summary className="cursor-pointer text-lg font-black">Buat pengumuman</summary>
+        <form action={pengumumanAction} className="mt-4 space-y-3">
           <div><label className="label" htmlFor="judul">Judul</label><input id="judul" name="judul" required className="input" /></div>
           <div><label className="label" htmlFor="isi">Isi</label><textarea id="isi" name="isi" required rows={3} className="input" /></div>
           <div><label className="label" htmlFor="kelasId">Untuk</label>
@@ -27,6 +28,7 @@ export default async function Pengumuman({ searchParams }: { searchParams: SP })
             </select></div>
           <Kirim className="btn w-full">Kirim</Kirim>
         </form>
+        </details>
       )}
       {daftar.length === 0 && <p className="card p-4 text-muted">Belum ada pengumuman.</p>}
       <ul className="space-y-3">
@@ -39,6 +41,20 @@ export default async function Pengumuman({ searchParams }: { searchParams: SP })
             <p className="whitespace-pre-line">{p.isi}</p>
             <p className="text-sm text-muted">{p.pembuat} · {tglIndo(p.createdAt)}{p.kelasId ? " · khusus sesi" : ""}</p>
             {!p.dibaca && <form action={bacaAction}><input type="hidden" name="id" value={p.id} /><Kirim className="btn btn-soft !min-h-10">Tandai sudah dibaca</Kirim></form>}
+            {(u.role === "admin" || (u.role === "tutor" && p.pembuatId === u.id)) && (
+              <details className="pt-1">
+                <summary className="cursor-pointer text-sm font-black text-primary after:hidden">Ubah / hapus</summary>
+                <form action={koreksiPengumumanAction} className="mt-2 space-y-2 rounded-2xl bg-bg p-3">
+                  <input type="hidden" name="id" value={p.id} />
+                  <input name="judul" defaultValue={p.judul} required aria-label="Judul" className="input" />
+                  <textarea name="isi" defaultValue={p.isi} required rows={3} aria-label="Isi" className="input" />
+                  <div className="flex gap-2">
+                    <Kirim name="aksi" value="simpan" className="btn btn-sm flex-1">Simpan</Kirim>
+                    <Kirim name="aksi" value="hapus" formNoValidate konfirmasi={`Hapus pengumuman "${p.judul}"?`} className="btn btn-sm btn-warn">Hapus</Kirim>
+                  </div>
+                </form>
+              </details>
+            )}
           </li>
         ))}
       </ul>

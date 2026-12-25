@@ -124,9 +124,9 @@ export async function perkembangan(db: DB, u: SessionUser, muridId: number) {
       .from(tesNilai).where(eq(tesNilai.muridId, m.id)).orderBy(desc(tesNilai.tanggal), desc(tesNilai.id)),
     db.select({ status: absensi.status }).from(absensi).where(and(
       eq(absensi.muridId, m.id), gte(absensi.tanggal, bulan + "-01"), lt(absensi.tanggal, bulanDepan))),
-    db.select({ isi: catatanTutor.isi, tanggal: catatanTutor.tanggal, tutor: users.nama }).from(catatanTutor)
+    db.select({ id: catatanTutor.id, tutorId: catatanTutor.tutorId, isi: catatanTutor.isi, tanggal: catatanTutor.tanggal, tutor: users.nama }).from(catatanTutor)
       .innerJoin(users, eq(users.id, catatanTutor.tutorId)).where(eq(catatanTutor.muridId, m.id))
-      .orderBy(desc(catatanTutor.tanggal), desc(catatanTutor.id)).limit(1),
+      .orderBy(desc(catatanTutor.tanggal), desc(catatanTutor.id)).limit(20),
   ]);
   const idLevel = lvAnak.map((x) => x.levelId);
   const modulLevel = idLevel.length
@@ -157,6 +157,7 @@ export async function perkembangan(db: DB, u: SessionUser, muridId: number) {
     nilai: nilai.map((n) => ({ ...n, level: n.levelId ? namaLevel.get(n.levelId) ?? null : null })),
     kehadiranBulanIni,
     catatanTerbaru: catatan[0] ?? null,
+    catatan,
   };
 }
 
@@ -451,7 +452,7 @@ export async function listPengumuman(db: DB, u: SessionUser) {
   }
   return db.select({
     id: pengumuman.id, judul: pengumuman.judul, isi: pengumuman.isi, kelasId: pengumuman.kelasId,
-    pembuat: users.nama, createdAt: pengumuman.createdAt,
+    pembuat: users.nama, pembuatId: pengumuman.pembuatId, createdAt: pengumuman.createdAt,
     dibaca: sql<boolean>`exists (select 1 from ${pengumumanDibaca} where ${pengumumanDibaca.pengumumanId} = ${pengumuman.id} and ${pengumumanDibaca.userId} = ${u.id})`,
   }).from(pengumuman).innerJoin(users, eq(users.id, pengumuman.pembuatId))
     .where(and(...cond)).orderBy(desc(pengumuman.createdAt));
@@ -516,7 +517,7 @@ export async function aturPin(db: DB, u: SessionUser, userId: number, p: { pin: 
 export async function listAkun(db: DB, u: SessionUser) {
   butuhPeran(u, "admin");
   return db.select({
-    id: users.id, role: users.role, nama: users.nama, hp: users.hp, aktif: users.aktif,
+    id: users.id, role: users.role, nama: users.nama, hp: sql<string | null>`coalesce(${users.hp}, ${users.whatsapp})`, aktif: users.aktif,
     pinBawaan: sql<boolean>`${users.pinHash} is null`,
     anak: sql<string | null>`(select string_agg(m.nama, ', ' order by m.nama) from murid m where m.ortu_id = "users"."id" and m.aktif)`,
   }).from(users).where(eq(users.cabangId, u.cabangId)).orderBy(asc(users.role), asc(users.nama));
@@ -711,6 +712,8 @@ export async function strukturBelajar(db: DB, u: SessionUser) {
     db.select().from(modul).where(eq(modul.cabangId, u.cabangId)).orderBy(asc(modul.urutan)),
     db.select({
       id: kelas.id, nama: kelas.nama, tutorId: kelas.tutorId, levelId: kelas.levelId, tutor: users.nama,
+      riwayat: sql<boolean>`(exists (select 1 from absensi x where x.kelas_id = "kelas"."id") or exists (select 1 from pengajuan_izin x where x.kelas_id = "kelas"."id")
+        or exists (select 1 from kegiatan x where x.kelas_id = "kelas"."id") or exists (select 1 from pengumuman x where x.kelas_id = "kelas"."id"))`,
     }).from(kelas).innerJoin(users, eq(users.id, kelas.tutorId)).where(eq(kelas.cabangId, u.cabangId)).orderBy(asc(kelas.nama)),
     db.select().from(jadwal).where(eq(jadwal.cabangId, u.cabangId)).orderBy(asc(jadwal.hari), asc(jadwal.jamMulai)),
     db.select({ kelasId: kelasMurid.kelasId, muridId: murid.id, nama: murid.nama }).from(kelasMurid)
@@ -795,41 +798,80 @@ async function levelCabang(db: DB, u: SessionUser, levelId: number | null) {
   return l;
 }
 
+/** Nama sesi harus unik dan bukan nama murid (pernah terjadi: tiap anak dibuatkan sesi sendiri). */
+async function cekNamaSesi(db: DB, u: SessionUser, nama: string, kecualiId = 0) {
+  const [ada] = await db.select({ id: kelas.id }).from(kelas)
+    .where(and(eq(kelas.cabangId, u.cabangId), sql`lower(${kelas.nama}) = ${nama.toLowerCase()}`, sql`${kelas.id} <> ${kecualiId}`));
+  if (ada) throw new RuleError(`Sesi "${nama}" sudah ada.`);
+  if (await namaAnakDipakai(db, u.cabangId, nama)) {
+    throw new RuleError(`"${nama}" adalah nama murid. Buka sesinya, lalu pilih ${nama} di Tambah murid.`);
+  }
+}
+
 export async function buatKelas(db: DB, u: SessionUser, p: { nama: string; tutorId: number; levelId?: number | null }) {
   butuhPeran(u, "admin");
   const nama = normalNama(p.nama);
   if (!nama) throw new RuleError("Nama sesi wajib diisi.");
   await tutorCabang(db, u, p.tutorId);
   await levelCabang(db, u, p.levelId ?? null);
-  const [ada] = await db.select({ id: kelas.id }).from(kelas)
-    .where(and(eq(kelas.cabangId, u.cabangId), sql`lower(${kelas.nama}) = ${nama.toLowerCase()}`));
-  if (ada) throw new RuleError(`Sesi "${nama}" sudah ada.`);
+  await cekNamaSesi(db, u, nama);
   const [row] = await db.insert(kelas).values({ cabangId: u.cabangId, nama, tutorId: p.tutorId, levelId: p.levelId ?? null })
     .returning({ id: kelas.id });
   await audit(db, u, "buat_kelas", "kelas", row.id);
   return row.id;
 }
 
-export async function ubahKelas(db: DB, u: SessionUser, id: number, p: { tutorId: number; levelId: number | null }) {
+export async function ubahKelas(db: DB, u: SessionUser, id: number, p: { nama?: string; tutorId: number; levelId: number | null }) {
   butuhPeran(u, "admin");
-  await kelasKelolaan(db, u, id);
+  const k = await kelasKelolaan(db, u, id);
   await tutorCabang(db, u, p.tutorId);
   await levelCabang(db, u, p.levelId);
-  await db.update(kelas).set({ tutorId: p.tutorId, levelId: p.levelId, updatedAt: new Date() }).where(eq(kelas.id, id));
+  const nama = p.nama === undefined ? k.nama : normalNama(p.nama);
+  if (!nama) throw new RuleError("Nama sesi wajib diisi.");
+  if (nama !== k.nama) await cekNamaSesi(db, u, nama, id);
+  await db.update(kelas).set({ nama, tutorId: p.tutorId, levelId: p.levelId, updatedAt: new Date() }).where(eq(kelas.id, id));
   await audit(db, u, "ubah_kelas", "kelas", id, p);
+}
+
+/** Hapus sesi yang belum punya riwayat. Murid di dalamnya tidak ikut terhapus, hanya keluar dari sesi. */
+export async function hapusKelas(db: DB, u: SessionUser, id: number) {
+  butuhPeran(u, "admin");
+  const k = await kelasKelolaan(db, u, id);
+  for (const [t, isi] of [[absensi, "catatan absen"], [pengajuanIzin, "pengajuan izin"], [kegiatan, "kegiatan"], [pengumuman, "pengumuman"]] as const) {
+    const [ada] = await db.select({ id: t.id }).from(t).where(eq(t.kelasId, id)).limit(1);
+    if (ada) throw new RuleError(`${k.nama} sudah punya ${isi}, jadi tidak bisa dihapus. Ganti nama atau gurunya saja.`);
+  }
+  await db.delete(kelasMurid).where(eq(kelasMurid.kelasId, id));
+  await db.delete(jadwal).where(eq(jadwal.kelasId, id));
+  await db.delete(kelas).where(eq(kelas.id, id));
+  await audit(db, u, "hapus_kelas", "kelas", id, { nama: k.nama });
+  return k.nama;
 }
 
 const JAM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-export async function buatJadwal(db: DB, u: SessionUser, p: { kelasId: number; hari: number; jamMulai: string; jamSelesai: string }) {
-  butuhPeran(u, "admin");
-  await kelasKelolaan(db, u, p.kelasId);
+function cekJadwal(p: { hari: number; jamMulai: string; jamSelesai: string }) {
   if (!Number.isInteger(p.hari) || p.hari < 1 || p.hari > 7) throw new RuleError("Pilih hari.");
   if (!JAM.test(p.jamMulai) || !JAM.test(p.jamSelesai)) throw new RuleError("Jam harus format JJ:MM.");
   if (p.jamSelesai <= p.jamMulai) throw new RuleError("Jam selesai harus setelah jam mulai.");
+}
+
+export async function buatJadwal(db: DB, u: SessionUser, p: { kelasId: number; hari: number; jamMulai: string; jamSelesai: string }) {
+  butuhPeran(u, "admin");
+  await kelasKelolaan(db, u, p.kelasId);
+  cekJadwal(p);
   const [row] = await db.insert(jadwal).values({ cabangId: u.cabangId, ...p }).returning({ id: jadwal.id });
   await audit(db, u, "buat_jadwal", "jadwal", row.id, p);
   return row.id;
+}
+
+export async function ubahJadwal(db: DB, u: SessionUser, id: number, p: { hari: number; jamMulai: string; jamSelesai: string }) {
+  butuhPeran(u, "admin");
+  cekJadwal(p);
+  const r = await db.update(jadwal).set({ hari: p.hari, jamMulai: p.jamMulai, jamSelesai: p.jamSelesai, updatedAt: new Date() })
+    .where(and(eq(jadwal.id, id), eq(jadwal.cabangId, u.cabangId))).returning({ id: jadwal.id });
+  if (!r.length) throw new AccessError("Jadwal tidak ditemukan.");
+  await audit(db, u, "ubah_jadwal", "jadwal", id, p);
 }
 
 export async function hapusJadwal(db: DB, u: SessionUser, id: number) {
@@ -1404,7 +1446,7 @@ export async function simpanFotoAnak(db: DB, u: SessionUser, muridId: number, ku
 }
 
 /** Ganti nama akun guru/admin (nama dipakai saat masuk dan di semua halaman). */
-export async function ubahNamaAkun(db: DB, u: SessionUser, userId: number, namaBaru: string) {
+export async function ubahNamaAkun(db: DB, u: SessionUser, userId: number, namaBaru: string, hpBaru?: string) {
   butuhPeran(u, "admin");
   const nama = normalNama(namaBaru);
   if (!nama) throw new RuleError("Nama wajib diisi.");
@@ -1414,7 +1456,17 @@ export async function ubahNamaAkun(db: DB, u: SessionUser, userId: number, namaB
   const [sama] = await db.select({ id: users.id }).from(users)
     .where(and(eq(users.cabangId, u.cabangId), sql`lower(${users.nama}) = lower(${nama})`, sql`${users.id} <> ${a.id}`));
   if (sama) throw new RuleError(`Nama "${nama}" sudah dipakai akun lain.`);
-  await db.update(users).set({ nama, updatedAt: new Date() }).where(eq(users.id, a.id));
+  const set: Partial<typeof users.$inferInsert> = { nama, updatedAt: new Date() };
+  if (hpBaru !== undefined) {
+    const hp = normalisasiHp(hpBaru) || null;
+    if (hp && hp.length < 9) throw new RuleError("Nomor HP tidak valid.");
+    if (hp) {
+      const [dipakai] = await db.select({ id: users.id }).from(users).where(and(eq(users.hp, hp), sql`${users.id} <> ${a.id}`));
+      if (dipakai) throw new RuleError(`Nomor HP ${hp} sudah dipakai akun lain.`);
+    }
+    set.hp = hp; set.whatsapp = hp;
+  }
+  await db.update(users).set(set).where(eq(users.id, a.id));
   await audit(db, u, "ubah_nama_akun", "users", a.id, { dari: a.nama, ke: nama });
 }
 
@@ -1489,4 +1541,175 @@ export async function gabungMurid(db: DB, u: SessionUser, dariId: number, keId: 
   if (!lain) await db.update(users).set({ aktif: false, updatedAt: new Date() }).where(eq(users.id, dari.ortuId));
   await audit(db, u, "gabung_murid", "murid", ke.id, { dari: dari.nama, dariId: dari.id });
   return { dari: dari.nama, ke: ke.nama, fotoFile: ke.fotoFile ? dari.fotoFile : null };
+}
+
+// ---------- Koreksi data (ubah / hapus) ----------
+
+/** Nonaktifkan atau aktifkan lagi akun guru/admin. Riwayat yang pernah ia catat tetap tersimpan. */
+export async function aturAktifAkun(db: DB, u: SessionUser, userId: number, aktif: boolean) {
+  butuhPeran(u, "admin");
+  const [a] = await db.select().from(users).where(and(eq(users.id, userId), eq(users.cabangId, u.cabangId)));
+  if (!a) throw new AccessError("Akun tidak ditemukan.");
+  if (a.role === "ortu") throw new RuleError("Akun anak diatur lewat menu Murid.");
+  if (!aktif) {
+    if (a.id === u.id) throw new RuleError("Akun yang sedang dipakai tidak bisa dihapus.");
+    const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(kelas).where(eq(kelas.tutorId, a.id));
+    if (n) throw new RuleError(`${a.nama} masih memegang ${n} sesi. Ganti gurunya di menu Sesi dulu.`);
+  }
+  await db.update(users).set({ aktif, sesiVersi: sql`${users.sesiVersi} + 1` as unknown as number, updatedAt: new Date() }).where(eq(users.id, a.id));
+  await audit(db, u, aktif ? "aktifkan_akun" : "nonaktifkan_akun", "users", a.id, { nama: a.nama });
+  return a.nama;
+}
+
+/** Ganti nama murid. Nama ini dipakai orang tua untuk masuk. */
+export async function ubahNamaMurid(db: DB, u: SessionUser, id: number, namaBaru: string) {
+  butuhPeran(u, "admin");
+  const m = await getMurid(db, u, id);
+  const nama = normalNama(namaBaru);
+  if (!nama) throw new RuleError("Nama murid wajib diisi.");
+  if (nama.toLowerCase() !== m.nama.toLowerCase() && (await namaAnakDipakai(db, u.cabangId, nama))) {
+    throw new RuleError(`Nama "${nama}" sudah dipakai murid lain. Tambahkan inisial agar berbeda.`);
+  }
+  await db.update(murid).set({ nama, updatedAt: new Date() }).where(eq(murid.id, m.id));
+  await db.update(users).set({ nama: `Orang tua ${nama}`, updatedAt: new Date() })
+    .where(and(eq(users.id, m.ortuId), eq(users.nama, `Orang tua ${m.nama}`)));
+  await audit(db, u, "ubah_nama_murid", "murid", m.id, { dari: m.nama, ke: nama });
+  return nama;
+}
+
+export async function listMuridArsip(db: DB, u: SessionUser) {
+  butuhPeran(u, "admin");
+  return db.select({ id: murid.id, nama: murid.nama }).from(murid)
+    .where(and(eq(murid.cabangId, u.cabangId), eq(murid.aktif, false))).orderBy(asc(murid.nama));
+}
+
+export async function pulihkanMurid(db: DB, u: SessionUser, id: number) {
+  butuhPeran(u, "admin");
+  const m = await getMurid(db, u, id);
+  if (m.aktif) throw new RuleError(`${m.nama} masih aktif.`);
+  if (await namaAnakDipakai(db, u.cabangId, m.nama)) throw new RuleError(`Sudah ada murid aktif bernama ${m.nama}. Ganti nama yang aktif dulu.`);
+  await db.update(murid).set({ aktif: true, updatedAt: new Date() }).where(eq(murid.id, m.id));
+  await db.update(users).set({ aktif: true, updatedAt: new Date() }).where(eq(users.id, m.ortuId));
+  await audit(db, u, "pulihkan_murid", "murid", m.id);
+  return m.nama;
+}
+
+/** Absensi yang sudah tersimpan di satu tanggal: muridId -> status. */
+export async function absensiTanggal(db: DB, u: SessionUser, kelasId: number, tanggal: string) {
+  await kelasKelolaan(db, u, kelasId);
+  const r = await db.select({ muridId: absensi.muridId, status: absensi.status }).from(absensi)
+    .where(and(eq(absensi.kelasId, kelasId), eq(absensi.tanggal, tanggal)));
+  return new Map(r.map((x) => [x.muridId, x.status]));
+}
+
+export async function hapusAbsensi(db: DB, u: SessionUser, kelasId: number, tanggal: string) {
+  await kelasKelolaan(db, u, kelasId);
+  const r = await db.delete(absensi).where(and(eq(absensi.kelasId, kelasId), eq(absensi.tanggal, tanggal))).returning({ id: absensi.id });
+  if (!r.length) throw new RuleError("Belum ada absensi di tanggal ini.");
+  await audit(db, u, "hapus_absensi", "kelas", kelasId, { tanggal, jumlah: r.length });
+}
+
+async function nilaiKelolaan(db: DB, u: SessionUser, id: number) {
+  butuhPeran(u, "tutor", "admin");
+  const [n] = await db.select().from(tesNilai).where(and(eq(tesNilai.id, id), eq(tesNilai.cabangId, u.cabangId)));
+  if (!n) throw new AccessError("Nilai tidak ditemukan.");
+  await getMurid(db, u, n.muridId);
+  return n;
+}
+
+export async function ubahNilai(db: DB, u: SessionUser, id: number, p: { judul: string; nilai: number }) {
+  const n = await nilaiKelolaan(db, u, id);
+  if (!Number.isInteger(p.nilai) || p.nilai < 0 || p.nilai > 100) throw new RuleError("Nilai harus 0-100.");
+  await db.update(tesNilai).set({ judul: p.judul.trim() || n.judul, nilai: p.nilai, updatedAt: new Date() }).where(eq(tesNilai.id, id));
+  await audit(db, u, "ubah_nilai", "tes_nilai", id, { dari: n.nilai, ke: p.nilai });
+}
+
+export async function hapusNilai(db: DB, u: SessionUser, id: number) {
+  const n = await nilaiKelolaan(db, u, id);
+  await db.delete(tesNilai).where(eq(tesNilai.id, id));
+  await audit(db, u, "hapus_nilai", "tes_nilai", id, { muridId: n.muridId, judul: n.judul, nilai: n.nilai });
+}
+
+async function catatanKelolaan(db: DB, u: SessionUser, id: number) {
+  butuhPeran(u, "tutor", "admin");
+  const [c] = await db.select().from(catatanTutor).where(and(eq(catatanTutor.id, id), eq(catatanTutor.cabangId, u.cabangId)));
+  if (!c) throw new AccessError("Catatan tidak ditemukan.");
+  if (u.role === "tutor" && c.tutorId !== u.id) throw new AccessError("Hanya penulis atau admin yang bisa mengubah catatan ini.");
+  return c;
+}
+
+export async function ubahCatatan(db: DB, u: SessionUser, id: number, isi: string) {
+  await catatanKelolaan(db, u, id);
+  if (!isi.trim()) throw new RuleError("Catatan tidak boleh kosong.");
+  await db.update(catatanTutor).set({ isi: isi.trim(), updatedAt: new Date() }).where(eq(catatanTutor.id, id));
+  await audit(db, u, "ubah_catatan", "catatan_tutor", id);
+}
+
+export async function hapusCatatan(db: DB, u: SessionUser, id: number) {
+  const c = await catatanKelolaan(db, u, id);
+  await db.delete(catatanTutor).where(eq(catatanTutor.id, id));
+  await audit(db, u, "hapus_catatan", "catatan_tutor", id, { muridId: c.muridId, isi: c.isi });
+}
+
+/** Batalkan tanda selesai sebuah modul (salah pilih). */
+export async function batalModul(db: DB, u: SessionUser, muridId: number, modulId: number) {
+  butuhPeran(u, "tutor", "admin");
+  const m = await getMurid(db, u, muridId);
+  await db.delete(kemajuanModul).where(and(eq(kemajuanModul.muridId, m.id), eq(kemajuanModul.modulId, modulId)));
+  await audit(db, u, "batal_modul", "murid", m.id, { modulId });
+}
+
+async function pengumumanKelolaan(db: DB, u: SessionUser, id: number) {
+  butuhPeran(u, "tutor", "admin");
+  const [p] = await db.select().from(pengumuman).where(and(eq(pengumuman.id, id), eq(pengumuman.cabangId, u.cabangId)));
+  if (!p) throw new AccessError("Pengumuman tidak ditemukan.");
+  if (u.role === "tutor" && p.pembuatId !== u.id) throw new AccessError("Hanya pembuat atau admin yang bisa mengubah pengumuman ini.");
+  return p;
+}
+
+export async function ubahPengumuman(db: DB, u: SessionUser, id: number, p: { judul: string; isi: string }) {
+  await pengumumanKelolaan(db, u, id);
+  if (!p.judul.trim() || !p.isi.trim()) throw new RuleError("Judul dan isi wajib diisi.");
+  await db.update(pengumuman).set({ judul: p.judul.trim(), isi: p.isi.trim(), updatedAt: new Date() }).where(eq(pengumuman.id, id));
+  await audit(db, u, "ubah_pengumuman", "pengumuman", id);
+}
+
+export async function hapusPengumuman(db: DB, u: SessionUser, id: number) {
+  const p = await pengumumanKelolaan(db, u, id);
+  await db.delete(pengumumanDibaca).where(eq(pengumumanDibaca.pengumumanId, id));
+  await db.delete(pengumuman).where(eq(pengumuman.id, id));
+  await audit(db, u, "hapus_pengumuman", "pengumuman", id, { judul: p.judul });
+}
+
+export async function ubahKegiatan(db: DB, u: SessionUser, id: number, p: { judul: string; tanggal: string; jam: string | null; deskripsi: string | null }) {
+  butuhPeran(u, "tutor", "admin");
+  const [k] = await db.select().from(kegiatan).where(and(eq(kegiatan.id, id), eq(kegiatan.cabangId, u.cabangId)));
+  if (!k) throw new AccessError("Kegiatan tidak ditemukan.");
+  if (u.role === "tutor" && k.pembuatId !== u.id) throw new AccessError("Hanya pembuat atau admin yang bisa mengubah.");
+  const judul = normalNama(p.judul);
+  if (!judul) throw new RuleError("Judul kegiatan wajib diisi.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(p.tanggal)) throw new RuleError("Pilih tanggal kegiatan.");
+  if (p.jam && !JAM.test(p.jam)) throw new RuleError("Jam harus format JJ:MM.");
+  await db.update(kegiatan).set({ judul, tanggal: p.tanggal, jam: p.jam, deskripsi: p.deskripsi, updatedAt: new Date() }).where(eq(kegiatan.id, id));
+  await audit(db, u, "ubah_kegiatan", "kegiatan", id);
+}
+
+export async function ubahKeteranganFoto(db: DB, u: SessionUser, id: number, keterangan: string) {
+  butuhPeran(u, "tutor", "admin");
+  const [f] = await db.select().from(galeriFoto).where(and(eq(galeriFoto.id, id), eq(galeriFoto.cabangId, u.cabangId)));
+  if (!f) throw new AccessError("Foto tidak ditemukan.");
+  if (u.role === "tutor" && f.pembuatId !== u.id) throw new AccessError("Hanya pengunggah atau admin yang bisa mengubah.");
+  await db.update(galeriFoto).set({ keterangan: keterangan.trim() || null }).where(eq(galeriFoto.id, id));
+  await audit(db, u, "ubah_foto", "galeri_foto", id);
+}
+
+/** Orang tua membatalkan pengajuan yang belum diputuskan guru. */
+export async function batalIzin(db: DB, u: SessionUser, id: number) {
+  butuhPeran(u, "ortu");
+  const [p] = await db.select().from(pengajuanIzin).where(and(eq(pengajuanIzin.id, id), eq(pengajuanIzin.cabangId, u.cabangId)));
+  if (!p) throw new AccessError("Pengajuan tidak ditemukan.");
+  await getMurid(db, u, p.muridId);
+  const r = await db.delete(pengajuanIzin).where(and(eq(pengajuanIzin.id, id), eq(pengajuanIzin.status, "menunggu"))).returning({ id: pengajuanIzin.id });
+  if (!r.length) throw new RuleError("Pengajuan sudah diputuskan guru, tidak bisa dibatalkan.");
+  await audit(db, u, "batal_izin", "pengajuan_izin", id);
 }

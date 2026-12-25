@@ -2,9 +2,9 @@ import Link from "next/link";
 import { InputTanggal } from "@/components/input-tanggal";
 import { PilihFile } from "@/components/pilih-file";
 import { Kirim } from "@/components/kirim";
-import { sppMuridAction, arsipMuridAction, hapusMuridAction, gabungMuridAction, buatMuridAction, imporAction } from "@/app/actions";
+import { sppMuridAction, ubahNamaMuridAction, pulihkanMuridAction, arsipMuridAction, hapusMuridAction, gabungMuridAction, buatMuridAction, imporAction } from "@/app/actions";
 import { getDb } from "@/db";
-import { listKelas, listMurid, rekapBiodata } from "@/lib/data";
+import { listKelas, listMurid, listMuridArsip, rekapBiodata } from "@/lib/data";
 import { requireUser } from "@/lib/session";
 import { PANDUAN_KOLOM } from "@/lib/excel";
 import { Flash, Title, rupiah, type SP } from "@/components/ui";
@@ -16,7 +16,7 @@ export default async function MuridPage({ searchParams }: { searchParams: SP }) 
   const u = await requireUser("admin");
   const sp = await searchParams;
   const db = getDb();
-  const [murid, kelas, bio] = await Promise.all([listMurid(db, u), listKelas(db, u), rekapBiodata(db, u)]);
+  const [murid, kelas, bio, arsip] = await Promise.all([listMurid(db, u), listKelas(db, u), rekapBiodata(db, u), listMuridArsip(db, u)]);
   const lengkap = new Set(bio.filter((r) => r.b).map((r) => r.muridId));
   // Nama dobel: sama bila huruf & angkanya sama (abaikan titik, spasi, besar kecil huruf).
   const grup = new Map<string, typeof murid>();
@@ -117,6 +117,14 @@ export default async function MuridPage({ searchParams }: { searchParams: SP }) 
                     <Link href={`/anak/${m.id}`} className="btn btn-soft btn-sm">Perkembangan</Link>
                     <Link href={`/biodata?anak=${m.id}`} className="btn btn-soft btn-sm">Biodata</Link>
                   </div>
+                  <form action={ubahNamaMuridAction} className="space-y-1">
+                    <input type="hidden" name="id" value={m.id} />
+                    <label className="label text-sm" htmlFor={`nama-${m.id}`}>Nama anak (dipakai untuk masuk)</label>
+                    <div className="flex gap-2">
+                      <input id={`nama-${m.id}`} name="nama" defaultValue={m.nama} required className="input min-w-0 flex-1" />
+                      <Kirim className="btn !px-4">Simpan</Kirim>
+                    </div>
+                  </form>
                   <form action={sppMuridAction} className="space-y-1">
                     <input type="hidden" name="id" value={m.id} />
                     <label className="label text-sm" htmlFor={`spp-${m.id}`}>SPP khusus anak ini</label>
@@ -139,13 +147,26 @@ export default async function MuridPage({ searchParams }: { searchParams: SP }) 
                   )}
                   <div className="flex items-center justify-between gap-3">
                     <form action={hapusMuridAction}><input type="hidden" name="id" value={m.id} /><Kirim konfirmasi={`Hapus ${m.nama} permanen? Pakai ini hanya untuk nama dobel.`} className="text-sm font-black text-[#b42318] underline">Hapus (nama dobel)</Kirim></form>
-                    <form action={arsipMuridAction}><input type="hidden" name="id" value={m.id} /><Kirim className="text-sm font-black text-[#b42318] underline">Arsipkan (anak keluar)</Kirim></form>
+                    <form action={arsipMuridAction}><input type="hidden" name="id" value={m.id} /><Kirim konfirmasi={`Arsipkan ${m.nama}? Orang tuanya tidak bisa masuk sampai diaktifkan lagi.`} className="text-sm font-black text-[#b42318] underline">Arsipkan (anak keluar)</Kirim></form>
                   </div>
                 </div>
               </details>
             </li>
           ))}
         </ul>
+      )}
+      {arsip.length > 0 && (
+        <details className="card p-4">
+          <summary className="cursor-pointer font-black">Arsip ({arsip.length} anak keluar)</summary>
+          <ul className="mt-2 divide-y divide-line">
+            {arsip.map((m) => (
+              <li key={m.id} className="flex items-center justify-between gap-2 py-2">
+                <span className="font-bold">{m.nama}</span>
+                <form action={pulihkanMuridAction}><input type="hidden" name="id" value={m.id} /><Kirim className="btn btn-sm btn-soft">Aktifkan lagi</Kirim></form>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </>
   );

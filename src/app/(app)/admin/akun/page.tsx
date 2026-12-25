@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Kirim } from "@/components/kirim";
-import { aturPinAction, buatAkunAction, ubahNamaAkunAction } from "@/app/actions";
+import { aktifAkunAction, aturPinAction, buatAkunAction, ubahNamaAkunAction } from "@/app/actions";
 import { getDb } from "@/db";
 import { listAkun } from "@/lib/data";
 import { requireUser } from "@/lib/session";
@@ -18,7 +18,7 @@ const PERAN: Record<"ortu" | "tutor" | "admin", { nama: string; ikon: NamaIkon3D
 export default async function Akun({ searchParams }: { searchParams: SP }) {
   const u = await requireUser("admin");
   const sp = await searchParams;
-  const semua = await listAkun(getDb(), u);
+  const semua = (await listAkun(getDb(), u)).filter((a) => a.aktif || a.role !== "ortu");
   const q = (sp.q ?? "").trim().toLowerCase();
   const peran = sp.peran === "ortu" || sp.peran === "tutor" || sp.peran === "admin" ? sp.peran : "";
   const akun = semua.filter((a) => (!peran || a.role === peran)
@@ -77,7 +77,7 @@ export default async function Akun({ searchParams }: { searchParams: SP }) {
                   <Ikon3D n={PERAN[a.role].ikon} size={34} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-black">{a.role === "ortu" && a.anak ? a.anak : a.nama}</span>
-                    <span className="text-xs font-bold text-muted">{PERAN[a.role].nama}{a.hp ? ` · ${a.hp}` : ""}</span>
+                    <span className="text-xs font-bold text-muted">{PERAN[a.role].nama}{a.aktif ? "" : " · nonaktif"}{a.hp ? ` · ${a.hp}` : ""}</span>
                   </span>
                   <span className={`flex shrink-0 items-center gap-1.5 text-xs font-bold ${a.pinBawaan ? "text-[#8a5a00]" : "text-mint"}`}>
                     <span className={`h-2 w-2 rounded-full ${a.pinBawaan ? "bg-sun-dark" : "bg-mint"}`} />{a.pinBawaan ? "PIN awal" : "PIN pribadi"}
@@ -93,10 +93,16 @@ export default async function Akun({ searchParams }: { searchParams: SP }) {
                   </div>
                 </form>
                 {a.role !== "ortu" && (
-                  <form action={ubahNamaAkunAction} className="flex gap-2 bg-bg px-4 pb-4">
+                  <form action={ubahNamaAkunAction} className="space-y-2 border-t-2 border-dashed border-line bg-bg p-4">
                     <input type="hidden" name="id" value={a.id} />
-                    <input name="nama" defaultValue={a.nama} required aria-label={`Nama baru ${a.nama}`} className="input min-w-0 flex-1" />
-                    <Kirim className="btn btn-soft !px-4">Ganti nama</Kirim>
+                    <label className="label text-sm" htmlFor={`nm-${a.id}`}>Nama</label>
+                    <input id={`nm-${a.id}`} name="nama" defaultValue={a.nama} required className="input" />
+                    <label className="label text-sm" htmlFor={`hp-${a.id}`}>No HP / WhatsApp</label>
+                    <input id={`hp-${a.id}`} name="hp" type="tel" inputMode="tel" defaultValue={a.hp ?? ""} placeholder="08xxxxxxxxxx" className="input" />
+                    <Kirim className="btn w-full">Simpan data</Kirim>
+                    {a.id !== u.id && (a.aktif
+                      ? <Kirim formAction={aktifAkunAction} name="aksi" value="nonaktif" formNoValidate konfirmasi={`Hapus akun ${a.nama}? Akun tidak bisa masuk lagi, tetapi catatan lamanya tetap ada.`} className="min-h-10 w-full text-sm font-black text-[#b42318] underline">Hapus akun</Kirim>
+                      : <Kirim formAction={aktifAkunAction} name="aksi" value="aktifkan" formNoValidate className="btn btn-soft w-full">Aktifkan lagi</Kirim>)}
                   </form>
                 )}
               </details>

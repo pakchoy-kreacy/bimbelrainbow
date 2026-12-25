@@ -1,7 +1,8 @@
+import Link from "next/link";
 import { Kirim } from "@/components/kirim";
 import {
   anggotaKelasAction, buatJadwalAction, buatKelasAction, buatLevelAction, buatModulAction,
-  buatSesiStandarAction, ubahLevelAction, ubahModulAction, hapusJadwalAction, hapusModulAction, pasangKurikulumAction, syaratLevelAction, ubahKelasAction,
+  buatSesiStandarAction, ubahLevelAction, ubahModulAction, hapusKelasAction, jadwalAction, hapusModulAction, pasangKurikulumAction, syaratLevelAction, ubahKelasAction,
 } from "@/app/actions";
 import { Ikon3D } from "@/components/ikon3d";
 import { gayaMapel } from "@/components/mapel";
@@ -10,21 +11,35 @@ import { listMurid, strukturBelajar } from "@/lib/data";
 import { requireUser } from "@/lib/session";
 import { Flash, HARI, Title, type SP } from "@/components/ui";
 
-export default async function KelasAdmin({ searchParams }: { searchParams: SP }) {
+export default async function KelasAdmin({ searchParams }: { searchParams: Promise<Awaited<SP> & { tab?: string }> }) {
   const u = await requireUser("admin");
   const sp = await searchParams;
   const db = getDb();
   const [s, murid] = await Promise.all([strukturBelajar(db, u), listMurid(db, u)]);
   const levelNama = new Map(s.level.map((l) => [l.id, l.nama]));
+  const tabLevel = sp.tab === "level";
+  const buka = Number(sp.buka) || 0;
+  const urut = (a: string, b: string) => a.localeCompare(b, "id", { numeric: true });
+  const namaMurid = new Set(murid.map((m) => m.nama.toLowerCase()));
+  const sesi = [...s.kelas].sort((a, b) => urut(a.nama, b.nama));
+  const kosong = sesi.filter((k) => !k.murid.length && !k.jadwal.length && !k.riwayat);
+  const punyaSesi = new Set(s.kelas.flatMap((k) => k.murid.map((m) => m.muridId)));
+  const tanpaSesi = murid.filter((m) => !punyaSesi.has(m.id));
+  const pilihHari = HARI.slice(1).map((h, i) => <option key={h} value={i + 1}>{h}</option>);
   return (
     <>
       <Title back="/admin" ikon="buku">Sesi & level</Title>
       <Flash err={sp.err} msg={sp.msg} />
+      <nav className="grid grid-cols-2 gap-1 rounded-[1.25rem] bg-primary-soft p-1.5" aria-label="Bagian">
+        {([["/admin/kelas", "Sesi", !tabLevel], ["/admin/kelas?tab=level", "Level & modul", tabLevel]] as const).map(([href, teks, aktif]) => (
+          <Link key={href} href={href} aria-current={aktif ? "page" : undefined}
+            className={`rounded-2xl py-3 text-center font-black ${aktif ? "bg-primary text-white shadow-[0_3px_0_var(--primary-dark)]" : "text-primary"}`}>{teks}</Link>
+        ))}
+      </nav>
 
-      <section className="space-y-3">
-        <h2 className="text-xl font-black">Sesi, guru & jadwal</h2>
+      {!tabLevel && <section className="space-y-3">
         {s.tutor.length === 0 && <p className="card p-4 font-semibold text-muted">Belum ada guru. Buat akun guru di menu Akun dulu.</p>}
-        {s.tutor.length > 0 && !["sesi 1", "sesi 2", "sesi 3", "sesi 4", "sesi 5"].every((n) => s.kelas.some((k) => k.nama.toLowerCase() === n)) && (
+        {s.tutor.length > 0 && s.kelas.length === 0 && (
           <form action={buatSesiStandarAction} className="card space-y-2 p-4">
             <p className="font-black">Buat Sesi 1 sampai Sesi 5 sekaligus</p>
             <div className="flex gap-2">
@@ -34,41 +49,55 @@ export default async function KelasAdmin({ searchParams }: { searchParams: SP })
             <p className="text-sm font-semibold text-muted">Guru bisa diganti per sesi setelah dibuat.</p>
           </form>
         )}
-        {s.kelas.map((k) => {
-          const bisaMasuk = murid.filter((m) => !k.murid.some((a) => a.muridId === m.id));
+        {s.tutor.length > 0 && (
+          <details className="card p-5">
+            <summary className="cursor-pointer text-lg font-black">Tambah sesi</summary>
+            <form action={buatKelasAction} className="mt-4 space-y-2">
+              <label className="label" htmlFor="kNama">Nama sesi</label>
+              <input id="kNama" name="nama" required className="input" placeholder="Mis. Sesi 5a" />
+              <p className="text-sm font-semibold text-muted">Isi nama sesinya, bukan nama anak. Anak dimasukkan setelah sesi dibuat.</p>
+              <div className="grid grid-cols-2 gap-2">
+                <select name="tutorId" aria-label="Guru" className="input">{s.tutor.map((t) => <option key={t.id} value={t.id}>{t.nama}</option>)}</select>
+                <select name="levelId" aria-label="Level" className="input"><option value={0}>Tanpa level</option>{s.level.map((l) => <option key={l.id} value={l.id}>{l.nama}</option>)}</select>
+              </div>
+              <Kirim className="btn w-full">Tambah sesi</Kirim>
+            </form>
+          </details>
+        )}
+        {kosong.length > 1 && (
+          <details className="card border-2 border-sun p-4">
+            <summary className="cursor-pointer"><span><span className="block font-black">{kosong.length} sesi kosong</span><span className="block text-sm font-semibold text-muted">Tanpa murid, jadwal, dan absen. Ketuk untuk menghapus sekaligus.</span></span></summary>
+            <form action={hapusKelasAction} className="mt-3 space-y-3">
+              <p className="text-sm font-semibold text-muted">Yang memakai nama murid sudah dicentang. Data muridnya sendiri tidak ikut terhapus.</p>
+              <div className="grid grid-cols-2 gap-2">
+                {kosong.map((k) => (
+                  <label key={k.id} className="flex min-h-12 cursor-pointer items-center gap-2.5 rounded-2xl bg-bg px-3 py-2 font-bold has-[:checked]:bg-sun-soft">
+                    <input type="checkbox" name="id" value={k.id} defaultChecked={namaMurid.has(k.nama.toLowerCase())} className="h-5 w-5 shrink-0 accent-[var(--primary)]" />
+                    <span className="min-w-0 truncate">{k.nama}</span>
+                  </label>
+                ))}
+              </div>
+              <Kirim konfirmasi="Hapus semua sesi yang dicentang?" className="btn btn-warn w-full">Hapus sesi yang dicentang</Kirim>
+            </form>
+          </details>
+        )}
+        {tanpaSesi.length > 0 && s.kelas.length > 0 && <p className="rounded-2xl bg-sun-soft p-4 text-sm font-bold">{tanpaSesi.length} murid belum masuk sesi. Buka sesinya, lalu ketuk Tambah murid.</p>}
+
+        {sesi.length > 0 && <h2 className="font-black">{sesi.length} sesi</h2>}
+        {sesi.length > 0 && <ul className="card divide-y divide-line overflow-hidden p-0">
+        {sesi.map((k) => {
+          const bisaMasuk = murid.filter((m) => !k.murid.some((a) => a.muridId === m.id))
+            .sort((a, b) => Number(punyaSesi.has(a.id)) - Number(punyaSesi.has(b.id)) || urut(a.nama, b.nama));
           return (
-            <details key={k.id} className="card p-4">
-              <summary className="cursor-pointer"><div><div className="font-black">{k.nama}</div><div className="text-sm font-semibold text-muted">{k.tutor} · {k.levelId ? levelNama.get(k.levelId) : "tanpa level"} · {k.murid.length} murid</div></div></summary>
-              <div className="mt-4 space-y-5">
-                <form action={ubahKelasAction} className="grid grid-cols-2 gap-2">
-                  <input type="hidden" name="id" value={k.id} />
-                  <select name="tutorId" defaultValue={k.tutorId} aria-label="Guru" className="input">{s.tutor.map((t) => <option key={t.id} value={t.id}>{t.nama}</option>)}</select>
-                  <select name="levelId" defaultValue={k.levelId ?? 0} aria-label="Level" className="input"><option value={0}>Tanpa level</option>{s.level.map((l) => <option key={l.id} value={l.id}>{l.nama}</option>)}</select>
-                  <Kirim className="btn btn-sm btn-soft col-span-2">Simpan guru & level</Kirim>
-                </form>
-
+            <li key={k.id} id={`b${k.id}`} className="scroll-mt-24">
+            <details open={buka === k.id}>
+              <summary className="cursor-pointer px-4 py-3.5"><span className="min-w-0 flex-1"><span className="block truncate font-black">{k.nama}</span><span className="block text-sm font-semibold text-muted">{k.tutor} · {k.murid.length} murid{k.levelId ? ` · ${levelNama.get(k.levelId)}` : ""}</span></span></summary>
+              <div className="space-y-5 bg-bg px-4 pb-4 pt-3">
                 <div className="space-y-2">
-                  <h3 className="font-extrabold">Jadwal</h3>
-                  {k.jadwal.length === 0 && <p className="text-sm font-semibold text-muted">Belum ada jadwal.</p>}
-                  {k.jadwal.map((j) => (
-                    <div key={j.id} className="flex items-center justify-between rounded-2xl bg-bg px-3 py-2">
-                      <span className="font-bold">{HARI[j.hari]}, {j.jamMulai}-{j.jamSelesai}</span>
-                      <form action={hapusJadwalAction}><input type="hidden" name="id" value={j.id} /><Kirim className="btn btn-sm btn-warn">Hapus</Kirim></form>
-                    </div>
-                  ))}
-                  <form action={buatJadwalAction} className="grid grid-cols-3 gap-2">
-                    <input type="hidden" name="kelasId" value={k.id} />
-                    <select name="hari" aria-label="Hari" className="input">{HARI.slice(1).map((h, i) => <option key={h} value={i + 1}>{h}</option>)}</select>
-                    <input name="jamMulai" type="time" required defaultValue="15:00" aria-label="Jam mulai" className="input" />
-                    <input name="jamSelesai" type="time" required defaultValue="16:30" aria-label="Jam selesai" className="input" />
-                    <Kirim className="btn btn-sm col-span-3">Tambah jadwal</Kirim>
-                  </form>
-                </div>
-
-                <div className="space-y-2">
-                  <h3 className="font-extrabold">Murid di sesi</h3>
+                  <h3 className="font-extrabold">Murid</h3>
+                  {k.murid.length === 0 && <p className="text-sm font-semibold text-muted">Belum ada murid.</p>}
                   {k.murid.map((m) => (
-                    <div key={m.muridId} className="flex items-center justify-between rounded-2xl bg-bg px-3 py-2">
+                    <div key={m.muridId} className="flex items-center justify-between rounded-2xl bg-white px-3 py-2">
                       <span className="font-bold">{m.nama}</span>
                       <form action={anggotaKelasAction}>
                         <input type="hidden" name="kelasId" value={k.id} /><input type="hidden" name="muridId" value={m.muridId} />
@@ -77,31 +106,75 @@ export default async function KelasAdmin({ searchParams }: { searchParams: SP })
                     </div>
                   ))}
                   {bisaMasuk.length > 0 && (
-                    <form action={anggotaKelasAction} className="flex gap-2">
-                      <input type="hidden" name="kelasId" value={k.id} />
-                      <select name="muridId" aria-label="Pilih murid" className="input">{bisaMasuk.map((m) => <option key={m.id} value={m.id}>{m.nama}</option>)}</select>
-                      <Kirim className="btn btn-sm !min-h-[52px] whitespace-nowrap">Masukkan</Kirim>
-                    </form>
+                    <details className="rounded-2xl bg-white p-3">
+                      <summary className="cursor-pointer font-black text-primary">Tambah murid</summary>
+                      <form action={anggotaKelasAction} className="mt-3 space-y-3">
+                        <input type="hidden" name="kelasId" value={k.id} />
+                        <div className="grid max-h-64 grid-cols-2 gap-2 overflow-y-auto">
+                          {bisaMasuk.map((m) => (
+                            <label key={m.id} className="flex min-h-12 cursor-pointer items-center gap-2.5 rounded-2xl bg-bg px-3 py-1.5 has-[:checked]:bg-primary-soft">
+                              <input type="checkbox" name="muridId" value={m.id} className="h-5 w-5 shrink-0 accent-[var(--primary)]" />
+                              <span className="min-w-0"><span className="block truncate font-bold">{m.nama}</span>{!punyaSesi.has(m.id) && <span className="block text-xs font-bold text-[#8a5a00]">Belum ada sesi</span>}</span>
+                            </label>
+                          ))}
+                        </div>
+                        <Kirim className="btn w-full">Masukkan yang dicentang</Kirim>
+                      </form>
+                    </details>
                   )}
                 </div>
+
+                <div className="space-y-2">
+                  <h3 className="font-extrabold">Jadwal</h3>
+                  {k.jadwal.length === 0 && <p className="text-sm font-semibold text-muted">Belum ada jadwal.</p>}
+                  {k.jadwal.map((j) => (
+                    <details key={j.id} className="rounded-2xl bg-white p-3">
+                      <summary className="cursor-pointer font-bold">{HARI[j.hari]}, {j.jamMulai}-{j.jamSelesai}</summary>
+                      <form action={jadwalAction} className="mt-3 grid grid-cols-2 gap-2">
+                        <input type="hidden" name="id" value={j.id} /><input type="hidden" name="kelasId" value={k.id} />
+                        <select name="hari" defaultValue={j.hari} aria-label="Hari" className="input col-span-2">{pilihHari}</select>
+                        <input name="jamMulai" type="time" required defaultValue={j.jamMulai} aria-label="Jam mulai" className="input" />
+                        <input name="jamSelesai" type="time" required defaultValue={j.jamSelesai} aria-label="Jam selesai" className="input" />
+                        <Kirim name="aksi" value="simpan" className="btn btn-sm">Simpan</Kirim>
+                        <Kirim name="aksi" value="hapus" formNoValidate konfirmasi={`Hapus jadwal ${HARI[j.hari]} ${j.jamMulai}?`} className="btn btn-sm btn-warn">Hapus</Kirim>
+                      </form>
+                    </details>
+                  ))}
+                  <details className="rounded-2xl bg-white p-3">
+                    <summary className="cursor-pointer font-black text-primary">Tambah jadwal</summary>
+                    <form action={buatJadwalAction} className="mt-3 grid grid-cols-2 gap-2">
+                      <input type="hidden" name="kelasId" value={k.id} />
+                      <select name="hari" aria-label="Hari" className="input col-span-2">{pilihHari}</select>
+                      <input name="jamMulai" type="time" required defaultValue="15:00" aria-label="Jam mulai" className="input" />
+                      <input name="jamSelesai" type="time" required defaultValue="16:30" aria-label="Jam selesai" className="input" />
+                      <Kirim className="btn btn-sm col-span-2">Simpan jadwal</Kirim>
+                    </form>
+                  </details>
+                </div>
+
+                <form action={ubahKelasAction} className="grid grid-cols-2 gap-2">
+                  <h3 className="col-span-2 font-extrabold">Nama, guru & level</h3>
+                  <input type="hidden" name="id" value={k.id} />
+                  <input name="nama" defaultValue={k.nama} required aria-label="Nama sesi" className="input col-span-2" />
+                  <select name="tutorId" defaultValue={k.tutorId} aria-label="Guru" className="input">
+                    {!s.tutor.some((t) => t.id === k.tutorId) && <option value={k.tutorId}>{k.tutor}</option>}
+                    {s.tutor.map((t) => <option key={t.id} value={t.id}>{t.nama}</option>)}</select>
+                  <select name="levelId" defaultValue={k.levelId ?? 0} aria-label="Level" className="input"><option value={0}>Tanpa level</option>{s.level.map((l) => <option key={l.id} value={l.id}>{l.nama}</option>)}</select>
+                  <Kirim className="btn btn-sm col-span-2">Simpan</Kirim>
+                </form>
+
+                {k.riwayat
+                  ? <p className="text-sm font-semibold text-muted">Sesi ini sudah punya riwayat (absen, izin, atau kegiatan), jadi tidak bisa dihapus. Nama dan gurunya tetap bisa diganti.</p>
+                  : <form action={hapusKelasAction}><input type="hidden" name="id" value={k.id} />
+                      <Kirim konfirmasi={`Hapus sesi ${k.nama}?${k.murid.length ? ` ${k.murid.length} murid di dalamnya hanya keluar dari sesi, tidak terhapus.` : ""}`} className="btn btn-warn w-full">Hapus sesi ini</Kirim></form>}
               </div>
             </details>
+            </li>
           );
         })}
-        {s.tutor.length > 0 && (
-          <form action={buatKelasAction} className="card space-y-2 p-4">
-            <label className="label" htmlFor="kNama">Sesi baru</label>
-            <input id="kNama" name="nama" required className="input" placeholder="Nama sesi" />
-            <div className="grid grid-cols-2 gap-2">
-              <select name="tutorId" aria-label="Guru" className="input">{s.tutor.map((t) => <option key={t.id} value={t.id}>{t.nama}</option>)}</select>
-              <select name="levelId" aria-label="Level" className="input"><option value={0}>Tanpa level</option>{s.level.map((l) => <option key={l.id} value={l.id}>{l.nama}</option>)}</select>
-            </div>
-            <Kirim className="btn w-full">Tambah sesi</Kirim>
-          </form>
-        )}
-      </section>
-      <section className="space-y-3 pt-2">
-        <h2 className="text-xl font-black">Level & modul</h2>
+        </ul>}
+      </section>}
+      {tabLevel && <section className="space-y-3">
         <form action={pasangKurikulumAction} className="card flex items-center gap-3 p-4">
           <Ikon3D n="buku" size={44} />
           <div className="flex-1">
@@ -116,14 +189,14 @@ export default async function KelasAdmin({ searchParams }: { searchParams: SP })
           <div key={mp} className="space-y-2">
             <h3 className={`flex items-center gap-2 pt-1 font-black ${gayaMapel(mp).teks}`}><Ikon3D n={gayaMapel(mp).ikon} size={26} />{mp}</h3>
         {s.level.filter((l) => l.mapel === mp).map((l) => (
-          <details key={l.id} className="card p-4">
+          <details key={l.id} id={`b${l.id}`} open={buka === l.id} className="card scroll-mt-24 p-4">
             <summary className="cursor-pointer"><div><div className="font-black">{l.nama}</div><div className="text-sm font-semibold text-muted">{l.modul.length} modul · nilai ≥ {l.nilaiMin} · hadir ≥ {l.hadirMin}%</div></div></summary>
             <div className="mt-4 space-y-4">
               <ol className="space-y-2">
                 {l.modul.map((m, i) => (
                   <li key={m.id} className="rounded-2xl bg-bg p-2">
                     <form action={ubahModulAction} className="flex flex-wrap items-center gap-1.5">
-                      <input type="hidden" name="id" value={m.id} />
+                      <input type="hidden" name="id" value={m.id} /><input type="hidden" name="levelId" value={l.id} />
                       <span className="w-6 shrink-0 text-center text-sm font-black text-muted">{i + 1}</span>
                       <input name="nama" defaultValue={m.nama} aria-label={`Nama modul ${i + 1}`} className="input !min-h-10 min-w-0 flex-1 !px-3 text-sm" />
                       <span className="basis-full" aria-hidden />
@@ -132,7 +205,7 @@ export default async function KelasAdmin({ searchParams }: { searchParams: SP })
                       <Kirim name="aksi" value="naik" className="btn btn-sm btn-soft !min-h-10 !px-2.5" disabled={i === 0} aria-label="Geser ke atas">&uarr;</Kirim>
                       <Kirim name="aksi" value="turun" className="btn btn-sm btn-soft !min-h-10 !px-2.5" disabled={i === l.modul.length - 1} aria-label="Geser ke bawah">&darr;</Kirim>
                     </form>
-                    <form action={hapusModulAction} className="-mt-9 text-right"><input type="hidden" name="id" value={m.id} /><Kirim className="btn btn-sm btn-warn !min-h-10 !px-2.5" aria-label={`Hapus ${m.nama}`}>Hapus</Kirim></form>
+                    <form action={hapusModulAction} className="-mt-9 text-right"><input type="hidden" name="id" value={m.id} /><input type="hidden" name="levelId" value={l.id} /><Kirim konfirmasi={`Hapus modul ${m.nama}?`} className="btn btn-sm btn-warn !min-h-10 !px-2.5" aria-label={`Hapus ${m.nama}`}>Hapus</Kirim></form>
                   </li>
                 ))}
               </ol>
@@ -157,7 +230,7 @@ export default async function KelasAdmin({ searchParams }: { searchParams: SP })
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <Kirim name="aksi" value="simpan" className="btn btn-sm btn-soft">Simpan level</Kirim>
-                  <Kirim name="aksi" value="hapus" className="btn btn-sm btn-warn">Hapus level</Kirim>
+                  <Kirim name="aksi" value="hapus" konfirmasi={`Hapus level ${l.nama}?`} className="btn btn-sm btn-warn">Hapus level</Kirim>
                 </div>
               </form>
             </div>
@@ -174,8 +247,7 @@ export default async function KelasAdmin({ searchParams }: { searchParams: SP })
           <div><label className="label text-sm" htmlFor="lvH">Hadir min %</label><input id="lvH" name="hadirMin" type="number" min={0} max={100} defaultValue={80} className="input" /></div>
           <Kirim className="btn col-span-2">Tambah level</Kirim>
         </form>
-      </section>
-
+      </section>}
     </>
   );
 }

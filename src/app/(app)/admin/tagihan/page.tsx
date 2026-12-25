@@ -115,11 +115,11 @@ export default async function TagihanAdmin({ searchParams }: { searchParams: SP 
                     <input type="hidden" name="id" value={t.id} />
                     <input name="jumlah" inputMode="numeric" defaultValue={t.jumlah} aria-label={`Nominal ${t.murid}`} className="input min-w-0 flex-1" />
                     <Kirim name="aksi" value="simpan" className="btn btn-soft !px-4">Ubah</Kirim>
-                    {t.status === "belum" && <Kirim name="aksi" value="hapus" className="btn btn-warn !px-4">Hapus</Kirim>}
+                    {t.status === "belum" && <Kirim name="aksi" value="hapus" konfirmasi={`Hapus tagihan ${t.murid}?`} className="btn btn-warn !px-4">Hapus</Kirim>}
                   </form>
                   {t.status === "lunas" && (
                     <form action={ubahTagihanAction}><input type="hidden" name="id" value={t.id} />
-                      <Kirim name="aksi" value="batal" className="btn btn-warn w-full">Batalkan lunas</Kirim></form>
+                      <Kirim name="aksi" value="batal" konfirmasi={`Batalkan lunas ${t.murid}?`} className="btn btn-warn w-full">Batalkan lunas</Kirim></form>
                   )}
                   {t.status === "lunas" && <a href={`/kwitansi/${t.id}`} className="btn btn-soft block w-full text-center">Lihat kwitansi</a>}
                 </div>

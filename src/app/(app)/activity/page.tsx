@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { buatKegiatanAction, hapusKegiatanAction } from "@/app/actions";
+import { buatKegiatanAction, hapusKegiatanAction, ubahKegiatanAction } from "@/app/actions";
 import { getDb } from "@/db";
 import { hariIni, listKegiatan, listKelas } from "@/lib/data";
 import { requireUser } from "@/lib/session";
@@ -76,10 +76,25 @@ export default async function Activity({ searchParams }: { searchParams: SP }) {
               {k.deskripsi && <p className="whitespace-pre-line font-semibold">{k.deskripsi}</p>}
               <div className="flex flex-wrap items-center gap-2">
                 <Link href={`/galeri?kegiatan=${k.id}`} className="btn btn-sm btn-soft">{k.jumlahFoto ? `Lihat ${k.jumlahFoto} foto` : staf ? "Tambah foto" : "Belum ada foto"}</Link>
-                {staf && (u.role === "admin" || k.pembuatId === u.id) && (
-                  <form action={hapusKegiatanAction}><input type="hidden" name="id" value={k.id} /><Kirim className="btn btn-sm btn-warn">Hapus</Kirim></form>
-                )}
               </div>
+              {staf && (u.role === "admin" || k.pembuatId === u.id) && (
+                <details>
+                  <summary className="cursor-pointer text-sm font-black text-primary after:hidden">Ubah / hapus</summary>
+                  <form action={ubahKegiatanAction} className="mt-2 space-y-2 rounded-2xl bg-bg p-3">
+                    <input type="hidden" name="id" value={k.id} />
+                    <input name="judul" defaultValue={k.judul} required aria-label="Nama kegiatan" className="input" />
+                    <div className="grid grid-cols-2 gap-2">
+                      <InputTanggal id={`tgl-${k.id}`} name="tanggal" defaultValue={k.tanggal} required />
+                      <input name="jam" type="time" defaultValue={k.jam ?? ""} aria-label="Jam" className="input" />
+                    </div>
+                    <textarea name="deskripsi" defaultValue={k.deskripsi ?? ""} rows={2} placeholder="Keterangan" aria-label="Keterangan" className="input" />
+                    <div className="flex gap-2">
+                      <Kirim className="btn btn-sm flex-1">Simpan</Kirim>
+                      <Kirim formAction={hapusKegiatanAction} formNoValidate konfirmasi={`Hapus kegiatan "${k.judul}"? Fotonya tetap ada di galeri.`} className="btn btn-sm btn-warn">Hapus</Kirim>
+                    </div>
+                  </form>
+                </details>
+              )}
             </article>
           ))}
         </section>

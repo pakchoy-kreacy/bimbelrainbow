@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { hapusFotoAction, unggahFotoAction } from "@/app/actions";
+import { hapusFotoAction, ubahFotoAction, unggahFotoAction } from "@/app/actions";
 import { getDb } from "@/db";
 import { listFoto, listKegiatan } from "@/lib/data";
 import { requireUser } from "@/lib/session";
@@ -64,10 +64,17 @@ export default async function Galeri({ searchParams }: { searchParams: SP }) {
             <span className="flex shrink-0 gap-2">
               <Link href={dasar} className="btn btn-sm btn-soft">Tutup</Link>
               {staf && (u.role === "admin" || dipilih.pembuatId === u.id) && (
-                <form action={hapusFotoAction}><input type="hidden" name="id" value={dipilih.id} /><Kirim className="btn btn-sm btn-warn">Hapus</Kirim></form>
+                <form action={hapusFotoAction}><input type="hidden" name="id" value={dipilih.id} /><Kirim konfirmasi="Hapus foto / video ini?" className="btn btn-sm btn-warn">Hapus</Kirim></form>
               )}
             </span>
           </figcaption>
+          {staf && (u.role === "admin" || dipilih.pembuatId === u.id) && (
+            <form key={dipilih.id} action={ubahFotoAction} className="flex gap-2 px-4 pb-4">
+              <input type="hidden" name="id" value={dipilih.id} />
+              <input name="keterangan" defaultValue={dipilih.keterangan ?? ""} placeholder="Tulis keterangan" aria-label="Keterangan" className="input min-w-0 flex-1" />
+              <Kirim className="btn btn-soft !px-4">Simpan</Kirim>
+            </form>
+          )}
         </figure>
       )}
 

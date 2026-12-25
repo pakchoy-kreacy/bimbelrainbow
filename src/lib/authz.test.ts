@@ -570,3 +570,70 @@ describe("catatan pertemuan baca/tulis/hitung", () => {
     await expect(d.catatPertemuan(db, sess(s.tutors[1]), { muridId: anak, modulIds: [tulis1.id] })).rejects.toThrow(d.AccessError);
   });
 });
+
+describe("koreksi data (ubah / hapus)", () => {
+  it("sesi: nama murid ditolak, sesi kosong bisa dihapus, sesi beriwayat tidak, murid tetap ada", async () => {
+    const admin = sess(s.admin);
+    await expect(d.buatKelas(db, admin, { nama: s.murid[1].nama, tutorId: s.tutors[0].id })).rejects.toThrow(/nama murid/);
+    const id = await d.buatKelas(db, admin, { nama: "Sesi uji", tutorId: s.tutors[0].id });
+    await d.masukkanKeKelas(db, admin, id, s.murid[1].id);
+    await d.buatJadwal(db, admin, { kelasId: id, hari: 1, jamMulai: "08:00", jamSelesai: "09:00" });
+    await expect(d.hapusKelas(db, sess(s.tutors[0]), id)).rejects.toThrow(d.AccessError);
+    await d.ubahKelas(db, admin, id, { nama: "Sesi uji 2", tutorId: s.tutors[0].id, levelId: null });
+    expect(await d.hapusKelas(db, admin, id)).toBe("Sesi uji 2");
+    expect((await d.listMurid(db, admin)).some((m) => m.id === s.murid[1].id)).toBe(true);
+    await d.simpanAbsensi(db, admin, s.kelas[0].id, "2026-12-02", [{ muridId: s.murid[0].id, status: "hadir" }]);
+    await expect(d.hapusKelas(db, admin, s.kelas[0].id)).rejects.toThrow(/tidak bisa dihapus/);
+    expect((await d.strukturBelajar(db, admin)).kelas.find((k) => k.id === s.kelas[0].id)?.riwayat).toBe(true);
+  });
+
+  it("nilai, catatan, pengumuman, absensi: hanya yang berhak yang bisa mengubah", async () => {
+    const admin = sess(s.admin), guru = sess(s.tutors[0]), guruLain = sess(s.tutors[1]), ortu = sess(s.ortus[0]);
+    const anak = s.murid[0];
+    await d.simpanNilai(db, guru, { muridId: anak.id, judul: "Uji koreksi", tanggal: "2026-12-03", nilai: 50 });
+    const ambil = async () => (await d.perkembangan(db, admin, anak.id)).nilai.find((n) => n.judul === "Uji koreksi");
+    const n = (await ambil())!;
+    await expect(d.ubahNilai(db, guruLain, n.id, { judul: "x", nilai: 1 })).rejects.toThrow(d.AccessError);
+    await expect(d.hapusNilai(db, ortu, n.id)).rejects.toThrow(d.AccessError);
+    await expect(d.ubahNilai(db, guru, n.id, { judul: "", nilai: 101 })).rejects.toThrow(d.RuleError);
+    await d.ubahNilai(db, guru, n.id, { judul: "", nilai: 90 });
+    expect((await ambil())?.nilai).toBe(90);
+    await d.hapusNilai(db, guru, n.id);
+    expect(await ambil()).toBeUndefined();
+
+    await d.tambahCatatan(db, guru, anak.id, "Catatan salah");
+    const c = (await d.perkembangan(db, admin, anak.id)).catatan.find((x) => x.isi === "Catatan salah")!;
+    await expect(d.ubahCatatan(db, guruLain, c.id, "x")).rejects.toThrow(d.AccessError);
+    await d.hapusCatatan(db, admin, c.id);
+
+    const p = await d.buatPengumuman(db, admin, { judul: "Salah", isi: "x" });
+    await expect(d.hapusPengumuman(db, guru, p)).rejects.toThrow(d.AccessError);
+    await d.tandaiDibaca(db, ortu, p);
+    await d.hapusPengumuman(db, admin, p);
+    expect((await d.listPengumuman(db, admin)).some((x) => x.id === p)).toBe(false);
+
+    await expect(d.absensiTanggal(db, guruLain, s.kelas[0].id, "2026-12-02")).rejects.toThrow(d.AccessError);
+    await d.simpanAbsensi(db, guru, s.kelas[0].id, "2026-12-04", [{ muridId: anak.id, status: "sakit" }]);
+    expect((await d.absensiTanggal(db, guru, s.kelas[0].id, "2026-12-04")).get(anak.id)).toBe("sakit");
+    await d.hapusAbsensi(db, guru, s.kelas[0].id, "2026-12-04");
+    expect((await d.absensiTanggal(db, guru, s.kelas[0].id, "2026-12-04")).size).toBe(0);
+  });
+
+  it("murid: ganti nama (unik), arsip lalu aktif lagi; akun guru: tidak bisa dihapus bila masih memegang sesi", async () => {
+    const admin = sess(s.admin), m = s.murid[2];
+    await expect(d.ubahNamaMurid(db, admin, m.id, s.murid[3].nama)).rejects.toThrow(d.RuleError);
+    await d.ubahNamaMurid(db, admin, m.id, "Nama Baru.");
+    expect((await d.getMurid(db, admin, m.id)).nama).toBe("Nama Baru");
+    await d.arsipkanMurid(db, admin, m.id);
+    expect((await d.listMuridArsip(db, admin)).some((x) => x.id === m.id)).toBe(true);
+    await d.pulihkanMurid(db, admin, m.id);
+    expect((await d.getMurid(db, admin, m.id)).aktif).toBe(true);
+
+    await expect(d.aturAktifAkun(db, admin, s.tutors[0].id, false)).rejects.toThrow(/sesi/);
+    await expect(d.aturAktifAkun(db, admin, admin.id, false)).rejects.toThrow(d.RuleError);
+    const { id } = await d.buatAkun(db, admin, { role: "tutor", nama: "Guru Uji" });
+    await d.ubahNamaAkun(db, admin, id, "Guru Uji", "081299990000");
+    await d.aturAktifAkun(db, admin, id, false);
+    expect((await d.listAkun(db, admin)).find((a) => a.id === id)).toMatchObject({ aktif: false, hp: "081299990000" });
+  });
+});

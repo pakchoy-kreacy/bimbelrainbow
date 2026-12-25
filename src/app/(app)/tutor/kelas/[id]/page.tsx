@@ -5,13 +5,13 @@ import { notFound } from "next/navigation";
 import { pertemuanAction, absensiAction, buatMuridAction, catatanAction, imporAction, modulAction, naikLevelAction, nilaiAction } from "@/app/actions";
 import { PilihFile } from "@/components/pilih-file";
 import { getDb } from "@/db";
-import { AccessError, daftarLevel, hariIni, listKelas, muridDiKelas, perkembangan, silabus } from "@/lib/data";
+import { AccessError, absensiTanggal, daftarLevel, hariIni, listKelas, muridDiKelas, perkembangan, silabus } from "@/lib/data";
 import { requireUser } from "@/lib/session";
 import { Flash, Title, type SP } from "@/components/ui";
 import { Ikon3D } from "@/components/ikon3d";
 import { gayaMapel } from "@/components/mapel";
 
-export default async function KelasPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
+export default async function KelasPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Awaited<SP> & { tgl?: string }> }) {
   const u = await requireUser("tutor", "admin");
   const { id } = await params;
   const sp = await searchParams;
@@ -20,29 +20,37 @@ export default async function KelasPage({ params, searchParams }: { params: Prom
   const kelas = (await listKelas(db, u)).find((k) => k.id === kelasId);
   const murid = kelas ? await muridDiKelas(db, u, kelasId).catch((e) => { if (e instanceof AccessError) return null; throw e; }) : null;
   if (!kelas || !murid) notFound();
-  const [detail, semuaLevel, silabusAll] = await Promise.all([Promise.all(murid.map((m) => perkembangan(db, u, m.id))), daftarLevel(db, u), silabus(db, u)]);
+  const tgl = /^\d{4}-\d{2}-\d{2}$/.test(sp.tgl ?? "") && !Number.isNaN(Date.parse(sp.tgl!)) ? sp.tgl! : hariIni();
+  const [absen, detail, semuaLevel, silabusAll] = await Promise.all([absensiTanggal(db, u, kelasId, tgl), Promise.all(murid.map((m) => perkembangan(db, u, m.id))), daftarLevel(db, u), silabus(db, u)]);
   const mapelSemua = [...new Set(semuaLevel.map((l) => l.mapel))];
   return (
     <>
       <Title back={u.role === "admin" ? "/admin" : "/tutor"} ikon="pensil">{kelas.nama}</Title>
       <Flash err={sp.err} msg={sp.msg} />
       {murid.length === 0 && <p className="card p-4 font-semibold text-muted">Belum ada murid di sesi ini. Tambahkan lewat tombol di bawah.</p>}
-      <form action={absensiAction} className="card space-y-3 p-5">
-        <input type="hidden" name="kelasId" value={kelasId} />
-        <h2 className="text-lg font-black">1. Absensi hari ini</h2>
-        <div><label className="label" htmlFor="tanggal">Tanggal</label><InputTanggal id="tanggal" name="tanggal" defaultValue={hariIni()} required /></div>
+      <section className="card space-y-3 p-5">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg font-black">1. Absensi</h2>
+          {murid.length > 0 && <span className={`rounded-full px-3 py-1 text-xs font-black ${absen.size ? "bg-mint-soft text-mint" : "bg-sun-soft text-[#8a5a00]"}`}>{absen.size ? "Sudah disimpan" : "Belum diisi"}</span>}
+        </div>
+        <form key={`t${tgl}`}><label className="label" htmlFor="tanggal">Tanggal</label><InputTanggal id="tanggal" name="tgl" defaultValue={tgl} required otomatis /></form>
+        <p className="text-sm font-semibold text-muted">Ganti tanggal untuk melihat atau membetulkan absen hari lain.</p>
+      <form key={`a${tgl}${absen.size}`} action={absensiAction} className="space-y-3">
+        <input type="hidden" name="kelasId" value={kelasId} /><input type="hidden" name="tanggal" value={tgl} />
         <ul className="divide-y divide-black/5">
           {murid.map((m) => (
             <li key={m.id} className="flex items-center justify-between gap-2 py-2">
               <span className="font-bold">{m.nama}</span>
-              <select name={`status_${m.id}`} defaultValue="hadir" className="input !w-32" aria-label={`Status ${m.nama}`}>
+              <select name={`status_${m.id}`} defaultValue={absen.get(m.id) ?? "hadir"} className="input !w-32" aria-label={`Status ${m.nama}`}>
                 <option value="hadir">Hadir</option><option value="izin">Izin</option><option value="sakit">Sakit</option><option value="alfa">Alfa</option>
               </select>
             </li>
           ))}
         </ul>
-        <Kirim className="btn w-full">Simpan absensi</Kirim>
+        {murid.length > 0 && <Kirim name="aksi" value="simpan" className="btn w-full">{absen.size ? "Simpan perubahan absensi" : "Simpan absensi"}</Kirim>}
+        {absen.size > 0 && <Kirim name="aksi" value="hapus" konfirmasi="Hapus absensi semua murid di tanggal ini?" className="min-h-10 w-full text-sm font-black text-[#b42318] underline">Hapus absensi tanggal ini</Kirim>}
       </form>
+      </section>
       <h2 className="pt-2 font-black">2. Baca, tulis, hitung & catatan per murid</h2>
       <p className="-mt-2 text-sm font-semibold text-muted">Ketuk nama murid untuk mengisi.</p>
       {detail.map((p) => (
@@ -57,7 +65,7 @@ export default async function KelasPage({ params, searchParams }: { params: Prom
             </span>
           </summary>
           <div className="mt-4 space-y-3">
-          <Link href={`/anak/${p.murid.id}`} className="text-sm font-black text-primary underline">Lihat perkembangan lengkap</Link>
+          <Link href={`/anak/${p.murid.id}`} className="text-sm font-black text-primary underline">Lihat & betulkan nilai, modul, catatan</Link>
           <form action={pertemuanAction} className="space-y-3 rounded-2xl bg-bg p-3">
             <input type="hidden" name="kelasId" value={kelasId} /><input type="hidden" name="muridId" value={p.murid.id} />
             {(["Baca", "Tulis", "Hitung"] as const).map((mp) => {

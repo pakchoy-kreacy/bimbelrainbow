@@ -14,8 +14,9 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const num = (f: FormData, k: string) => Number(f.get(k));
 
 function balik(path: string, kind: "msg" | "err", text: string): never {
-  const sep = path.includes("?") ? "&" : "?";
-  redirect(`${path}${sep}${kind}=${encodeURIComponent(text)}`);
+  const [url, hash] = path.split("#");
+  const sep = url.includes("?") ? "&" : "?";
+  redirect(`${url}${sep}${kind}=${encodeURIComponent(text)}${hash ? `#${hash}` : ""}`);
 }
 
 /** Jalankan aksi; pesan galat aturan/akses ditampilkan ke pengguna, galat lain dilempar. */
@@ -81,7 +82,8 @@ export async function keluarAction() {
 export async function absensiAction(f: FormData) {
   const kelasId = num(f, "kelasId");
   const tanggal = str(f, "tanggal") || d.hariIni();
-  await jalankan(`/tutor/kelas/${kelasId}`, ["tutor", "admin"], async (u, db) => {
+  await jalankan(`/tutor/kelas/${kelasId}?tgl=${tanggal}`, ["tutor", "admin"], async (u, db) => {
+    if (str(f, "aksi") === "hapus") { await d.hapusAbsensi(db, u, kelasId, tanggal); return "Absensi tanggal ini dihapus."; }
     const entri = [...f.entries()]
       .filter(([k]) => k.startsWith("status_"))
       .map(([k, v]) => ({ muridId: Number(k.slice(7)), status: String(v) as "hadir" | "izin" | "sakit" | "alfa" }));
@@ -282,23 +284,26 @@ export async function verifikasiAction(f: FormData) {
 // ---------- Admin: kelas & level ----------
 
 const KL = "/admin/kelas";
+/** Kembali ke sesi / level yang tadi dibuka, supaya tidak perlu mencarinya lagi. */
+const keSesi = (id: number) => (id > 0 ? `${KL}?buka=${id}#b${id}` : KL);
+const keLevel = (id: number) => (id > 0 ? `${KL}?tab=level&buka=${id}#b${id}` : `${KL}?tab=level`);
 
 export async function buatLevelAction(f: FormData) {
-  await jalankan(KL, ["admin"], async (u, db) => {
+  await jalankan(keLevel(0), ["admin"], async (u, db) => {
     await d.buatLevel(db, u, { nama: str(f, "nama"), mapel: str(f, "mapel"), nilaiMin: num(f, "nilaiMin"), hadirMin: num(f, "hadirMin") });
     return "Level ditambahkan.";
   });
 }
 
 export async function syaratLevelAction(f: FormData) {
-  await jalankan(KL, ["admin"], async (u, db) => {
+  await jalankan(keLevel(num(f, "id")), ["admin"], async (u, db) => {
     await d.ubahSyaratLevel(db, u, num(f, "id"), { nilaiMin: num(f, "nilaiMin"), hadirMin: num(f, "hadirMin") });
     return "Syarat naik level disimpan.";
   });
 }
 
 export async function buatModulAction(f: FormData) {
-  await jalankan(KL, ["admin"], async (u, db) => {
+  await jalankan(keLevel(num(f, "levelId")), ["admin"], async (u, db) => {
     // Bisa beberapa modul sekaligus, satu per baris.
     const nama = str(f, "nama").split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
     if (!nama.length) throw new d.RuleError("Nama modul wajib diisi.");
@@ -308,7 +313,7 @@ export async function buatModulAction(f: FormData) {
 }
 
 export async function hapusModulAction(f: FormData) {
-  await jalankan(KL, ["admin"], async (u, db) => {
+  await jalankan(keLevel(num(f, "levelId")), ["admin"], async (u, db) => {
     await d.hapusModul(db, u, num(f, "id"));
     return "Modul dihapus.";
   });
@@ -323,35 +328,41 @@ export async function buatKelasAction(f: FormData) {
 }
 
 export async function ubahKelasAction(f: FormData) {
-  await jalankan(KL, ["admin"], async (u, db) => {
+  await jalankan(keSesi(num(f, "id")), ["admin"], async (u, db) => {
     const lv = num(f, "levelId");
-    await d.ubahKelas(db, u, num(f, "id"), { tutorId: num(f, "tutorId"), levelId: lv > 0 ? lv : null });
+    await d.ubahKelas(db, u, num(f, "id"), { nama: str(f, "nama"), tutorId: num(f, "tutorId"), levelId: lv > 0 ? lv : null });
     return "Sesi diperbarui.";
   });
 }
 
 export async function buatJadwalAction(f: FormData) {
-  await jalankan(KL, ["admin"], async (u, db) => {
+  await jalankan(keSesi(num(f, "kelasId")), ["admin"], async (u, db) => {
     await d.buatJadwal(db, u, { kelasId: num(f, "kelasId"), hari: num(f, "hari"), jamMulai: str(f, "jamMulai"), jamSelesai: str(f, "jamSelesai") });
     return "Jadwal ditambahkan.";
   });
 }
 
-export async function hapusJadwalAction(f: FormData) {
-  await jalankan(KL, ["admin"], async (u, db) => {
+export async function jadwalAction(f: FormData) {
+  await jalankan(keSesi(num(f, "kelasId")), ["admin"], async (u, db) => {
+    if (str(f, "aksi") === "simpan") {
+      await d.ubahJadwal(db, u, num(f, "id"), { hari: num(f, "hari"), jamMulai: str(f, "jamMulai"), jamSelesai: str(f, "jamSelesai") });
+      return "Jadwal disimpan.";
+    }
     await d.hapusJadwal(db, u, num(f, "id"));
     return "Jadwal dihapus.";
   });
 }
 
 export async function anggotaKelasAction(f: FormData) {
-  await jalankan(KL, ["admin"], async (u, db) => {
+  await jalankan(keSesi(num(f, "kelasId")), ["admin"], async (u, db) => {
     if (str(f, "aksi") === "keluar") {
       await d.keluarkanDariKelas(db, u, num(f, "kelasId"), num(f, "muridId"));
       return "Murid dikeluarkan dari sesi.";
     }
-    await d.masukkanKeKelas(db, u, num(f, "kelasId"), num(f, "muridId"));
-    return "Murid dimasukkan ke sesi.";
+    const ids = f.getAll("muridId").map(Number);
+    if (!ids.length) throw new d.RuleError("Centang dulu murid yang mau dimasukkan.");
+    for (const id of ids) await d.masukkanKeKelas(db, u, num(f, "kelasId"), id);
+    return `${ids.length} murid dimasukkan ke sesi.`;
   });
 }
 
@@ -444,7 +455,7 @@ export async function hapusFotoAction(f: FormData) {
 }
 
 export async function pasangKurikulumAction() {
-  await jalankan("/admin/kelas", ["admin"], async (u, db) => {
+  await jalankan(keLevel(0), ["admin"], async (u, db) => {
     const r = await d.pasangKurikulum(db, u);
     return r.nLevel ? `Kurikulum dipasang: ${r.nLevel} level, ${r.nModul} modul (Baca, Tulis, Hitung).` : "Semua level kurikulum Bimba sudah ada.";
   });
@@ -533,7 +544,7 @@ export async function ubahTagihanAction(f: FormData) {
 }
 
 export async function ubahLevelAction(f: FormData) {
-  await jalankan("/admin/kelas", ["admin"], async (u, db) => {
+  await jalankan(keLevel(str(f, "aksi") === "hapus" ? 0 : num(f, "id")), ["admin"], async (u, db) => {
     if (str(f, "aksi") === "hapus") { await d.hapusLevel(db, u, num(f, "id")); return "Level dihapus."; }
     await d.ubahLevel(db, u, num(f, "id"), { nama: str(f, "nama"), mapel: str(f, "mapel") });
     return "Level disimpan.";
@@ -541,7 +552,7 @@ export async function ubahLevelAction(f: FormData) {
 }
 
 export async function ubahModulAction(f: FormData) {
-  await jalankan("/admin/kelas", ["admin"], async (u, db) => {
+  await jalankan(keLevel(num(f, "levelId")), ["admin"], async (u, db) => {
     const aksi = str(f, "aksi");
     if (aksi === "naik" || aksi === "turun") { await d.geserModul(db, u, num(f, "id"), aksi); return "Urutan modul diubah."; }
     await d.ubahModul(db, u, num(f, "id"), str(f, "nama"));
@@ -575,8 +586,8 @@ export async function fotoAnakAction(f: FormData) {
 
 export async function ubahNamaAkunAction(f: FormData) {
   await jalankan("/admin/akun", ["admin"], async (u, db) => {
-    await d.ubahNamaAkun(db, u, num(f, "id"), str(f, "nama"));
-    return `Nama diganti menjadi "${str(f, "nama").trim()}". Masuk berikutnya pakai nama baru.`;
+    await d.ubahNamaAkun(db, u, num(f, "id"), str(f, "nama"), str(f, "hp"));
+    return `Akun ${str(f, "nama")} disimpan.`;
   });
 }
 
@@ -593,5 +604,89 @@ export async function gabungMuridAction(f: FormData) {
     const r = await d.gabungMurid(db, u, num(f, "id"), num(f, "keId"));
     if (r.fotoFile) await hapusFile(r.fotoFile).catch(() => {});
     return `${r.dari} digabung ke ${r.ke}. Absen, nilai, dan SPP-nya sekarang ada di ${r.ke}.`;
+  });
+}
+
+// ---------- Koreksi data (ubah / hapus) ----------
+
+export async function hapusKelasAction(f: FormData) {
+  await jalankan(KL, ["admin"], async (u, db) => {
+    const ids = f.getAll("id").map(Number);
+    if (!ids.length) throw new d.RuleError("Centang dulu sesi yang mau dihapus.");
+    const nama: string[] = [];
+    for (const id of ids) nama.push(await d.hapusKelas(db, u, id));
+    return nama.length === 1 ? `Sesi ${nama[0]} dihapus.` : `${nama.length} sesi dihapus.`;
+  });
+}
+
+export async function aktifAkunAction(f: FormData) {
+  await jalankan("/admin/akun", ["admin"], async (u, db) => {
+    const aktif = str(f, "aksi") === "aktifkan";
+    const nama = await d.aturAktifAkun(db, u, num(f, "id"), aktif);
+    return aktif ? `Akun ${nama} aktif lagi.` : `Akun ${nama} dinonaktifkan dan tidak bisa masuk lagi.`;
+  });
+}
+
+export async function ubahNamaMuridAction(f: FormData) {
+  await jalankan("/admin/murid", ["admin"], async (u, db) => {
+    const nama = await d.ubahNamaMurid(db, u, num(f, "id"), str(f, "nama"));
+    return `Nama diganti menjadi ${nama}. Orang tua masuk dengan nama ini.`;
+  });
+}
+
+export async function pulihkanMuridAction(f: FormData) {
+  await jalankan("/admin/murid", ["admin"], async (u, db) => `${await d.pulihkanMurid(db, u, num(f, "id"))} aktif lagi.`);
+}
+
+export async function koreksiNilaiAction(f: FormData) {
+  await jalankan(`/anak/${num(f, "muridId")}`, ["tutor", "admin"], async (u, db) => {
+    if (str(f, "aksi") === "hapus") { await d.hapusNilai(db, u, num(f, "id")); return "Nilai dihapus."; }
+    await d.ubahNilai(db, u, num(f, "id"), { judul: str(f, "judul"), nilai: str(f, "nilai") === "" ? NaN : num(f, "nilai") });
+    return "Nilai disimpan.";
+  });
+}
+
+export async function koreksiCatatanAction(f: FormData) {
+  await jalankan(`/anak/${num(f, "muridId")}`, ["tutor", "admin"], async (u, db) => {
+    if (str(f, "aksi") === "hapus") { await d.hapusCatatan(db, u, num(f, "id")); return "Catatan dihapus."; }
+    await d.ubahCatatan(db, u, num(f, "id"), str(f, "isi"));
+    return "Catatan disimpan.";
+  });
+}
+
+export async function koreksiModulAction(f: FormData) {
+  await jalankan(`/anak/${num(f, "muridId")}`, ["tutor", "admin"], async (u, db) => {
+    if (str(f, "aksi") === "batal") { await d.batalModul(db, u, num(f, "muridId"), num(f, "modulId")); return "Tanda selesai dibatalkan."; }
+    await d.tandaiModulSelesai(db, u, num(f, "muridId"), num(f, "modulId"));
+    return "Modul ditandai selesai.";
+  });
+}
+
+export async function koreksiPengumumanAction(f: FormData) {
+  await jalankan("/pengumuman", ["tutor", "admin"], async (u, db) => {
+    if (str(f, "aksi") === "hapus") { await d.hapusPengumuman(db, u, num(f, "id")); return "Pengumuman dihapus."; }
+    await d.ubahPengumuman(db, u, num(f, "id"), { judul: str(f, "judul"), isi: str(f, "isi") });
+    return "Pengumuman disimpan.";
+  });
+}
+
+export async function ubahKegiatanAction(f: FormData) {
+  await jalankan("/activity", ["tutor", "admin"], async (u, db) => {
+    await d.ubahKegiatan(db, u, num(f, "id"), { judul: str(f, "judul"), tanggal: str(f, "tanggal"), jam: str(f, "jam") || null, deskripsi: str(f, "deskripsi") || null });
+    return "Kegiatan disimpan.";
+  });
+}
+
+export async function ubahFotoAction(f: FormData) {
+  await jalankan(`/galeri?foto=${num(f, "id")}`, ["tutor", "admin"], async (u, db) => {
+    await d.ubahKeteranganFoto(db, u, num(f, "id"), str(f, "keterangan"));
+    return "Keterangan disimpan.";
+  });
+}
+
+export async function batalIzinAction(f: FormData) {
+  await jalankan(`/izin?anak=${num(f, "muridId")}`, ["ortu"], async (u, db) => {
+    await d.batalIzin(db, u, num(f, "id"));
+    return "Pengajuan dibatalkan.";
   });
 }

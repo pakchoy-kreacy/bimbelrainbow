@@ -1,4 +1,4 @@
-import { ajukanIzinAction } from "@/app/actions";
+import { ajukanIzinAction, batalIzinAction } from "@/app/actions";
 import { InputTanggal } from "@/components/input-tanggal";
 import { Kirim } from "@/components/kirim";
 import { getDb } from "@/db";
@@ -42,7 +42,13 @@ export default async function Izin({ searchParams }: { searchParams: SP }) {
         {riwayat.map((r) => (
           <li key={r.id} className="card flex items-center justify-between p-4">
             <div><div className="font-bold">{tglIndo(r.tanggal)} · {r.jenis}</div><div className="text-sm text-muted">{r.alasan}</div></div>
-            <span className={`rounded-full px-3 py-1 text-sm font-bold ${WARNA[r.status]}`}>{STATUS[r.status]}</span>
+            <div className="shrink-0 space-y-1 text-right">
+              <span className={`inline-block rounded-full px-3 py-1 text-sm font-bold ${WARNA[r.status]}`}>{STATUS[r.status]}</span>
+              {r.status === "menunggu" && (
+                <form action={batalIzinAction}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="muridId" value={r.muridId} />
+                  <Kirim konfirmasi="Batalkan pengajuan ini?" className="min-h-10 px-2 text-sm font-black text-[#b42318] underline">Batalkan</Kirim></form>
+              )}
+            </div>
           </li>
         ))}
       </ul>
