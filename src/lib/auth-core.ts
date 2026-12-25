@@ -18,8 +18,8 @@ export class AuthError extends Error {}
 
 export const PIN_BAWAAN = "123456";
 export const PIN_CADANGAN_BAWAAN = "67890";
-const MAX_GAGAL = 5;
-const KUNCI_MENIT = 15;
+const MAX_GAGAL = 10;
+const KUNCI_MENIT = 5;
 
 export function normalisasiHp(hp: string) {
   const d = hp.replace(/\D/g, "");
@@ -92,7 +92,7 @@ async function cekDanMasuk(db: DB, kandidat: UserRow[], pin: string): Promise<Se
     }).where(eq(users.id, u.id));
   }
   if (aktif.every((u) => u.terkunciSampai && u.terkunciSampai > sekarang)) {
-    throw new AuthError("Terlalu banyak percobaan. Coba lagi 15 menit lagi.");
+    throw new AuthError("Terlalu banyak percobaan. Coba lagi 5 menit lagi, atau minta admin reset PIN.");
   }
   throw gagal;
 }

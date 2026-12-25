@@ -278,9 +278,9 @@ describe("login nama + PIN", () => {
     await expect(aturPinCadangan(db, { ...admin, intip: true }, "13579")).rejects.toThrow();
   });
 
-  it("dikunci 15 menit setelah 5 kali salah", async () => {
+  it("dikunci 5 menit setelah 10 kali salah", async () => {
     await d.buatAkun(db, sess(s.admin), { role: "tutor", nama: "Kak Kunci" });
-    for (let i = 0; i < 5; i++) await expect(loginStaf(db, "Kak Kunci", "000000")).rejects.toThrow();
+    for (let i = 0; i < 10; i++) await expect(loginStaf(db, "Kak Kunci", "000000")).rejects.toThrow();
     await expect(loginStaf(db, "Kak Kunci", "123456")).rejects.toThrow(/Terlalu banyak/);
   });
 
