@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Kirim } from "@/components/kirim";
 import { aktifAkunAction, aturPinAction, buatAkunAction, ubahNamaAkunAction } from "@/app/actions";
+import { Ikon } from "@/components/icons";
+import { TombolUbah } from "@/components/tombol-ubah";
 import { getDb } from "@/db";
 import { listAkun } from "@/lib/data";
 import { requireUser } from "@/lib/session";
@@ -71,19 +73,27 @@ export default async function Akun({ searchParams }: { searchParams: SP }) {
       {akun.length > 0 && (
         <ul className="card divide-y divide-line overflow-hidden p-0">
           {akun.map((a) => (
-            <li key={a.id}>
+            <li key={a.id} className="relative">
+              <div className="absolute right-3 top-3 z-10 flex gap-1.5">
+                <TombolUbah target={`${a.role === "ortu" ? "pin" : "ubah"}-${a.id}`} label={`Ubah ${a.nama}`} />
+                {a.role !== "ortu" && a.aktif && a.id !== u.id && (
+                  <form action={aktifAkunAction}><input type="hidden" name="id" value={a.id} />
+                    <Kirim name="aksi" value="nonaktif" title="Hapus" aria-label={`Hapus akun ${a.nama}`} className="grid h-11 w-11 place-items-center rounded-2xl bg-[#ffe1e1] text-[#b42318] active:scale-90"
+                      konfirmasi={`Hapus akun ${a.nama}? Akun tidak bisa masuk lagi, tetapi catatan lamanya tetap ada.`}><Ikon n="sampah" className="h-5 w-5" /></Kirim></form>
+                )}
+              </div>
               <details>
                 <summary className="flex cursor-pointer items-center gap-3 px-4 py-3.5 after:hidden">
                   <Ikon3D n={PERAN[a.role].ikon} size={34} />
-                  <span className="min-w-0 flex-1">
+                  <span className={`min-w-0 flex-1 ${a.role === "ortu" ? "pr-12" : "pr-24"}`}>
                     <span className="block truncate font-black">{a.role === "ortu" && a.anak ? a.anak : a.nama}</span>
-                    <span className="text-xs font-bold text-muted">{PERAN[a.role].nama}{a.aktif ? "" : " · nonaktif"}{a.hp ? ` · ${a.hp}` : ""}</span>
-                  </span>
-                  <span className={`flex shrink-0 items-center gap-1.5 text-xs font-bold ${a.pinBawaan ? "text-[#8a5a00]" : "text-mint"}`}>
+                    <span className="block truncate text-xs font-bold text-muted">{PERAN[a.role].nama}{a.aktif ? "" : " · nonaktif"}{a.hp ? ` · ${a.hp}` : ""}</span>
+                  <span className={`flex items-center gap-1.5 text-xs font-bold ${a.pinBawaan ? "text-[#8a5a00]" : "text-mint"}`}>
                     <span className={`h-2 w-2 rounded-full ${a.pinBawaan ? "bg-sun-dark" : "bg-mint"}`} />{a.pinBawaan ? "PIN awal" : "PIN pribadi"}
                   </span>
+                  </span>
                 </summary>
-                <form action={aturPinAction} className="space-y-2 bg-bg px-4 pb-4 pt-1">
+                <form id={`pin-${a.id}`} action={aturPinAction} className="space-y-2 bg-bg px-4 pb-4 pt-1">
                   <input type="hidden" name="id" value={a.id} />
                   <p className="text-sm font-semibold text-muted">{PERAN[a.role].masuk}</p>
                   <Kirim name="aksi" value="reset" className="btn btn-sun w-full">Lupa PIN: reset ke 123456</Kirim>
@@ -93,16 +103,19 @@ export default async function Akun({ searchParams }: { searchParams: SP }) {
                   </div>
                 </form>
                 {a.role !== "ortu" && (
-                  <form action={ubahNamaAkunAction} className="space-y-2 border-t-2 border-dashed border-line bg-bg p-4">
+                  <form id={`ubah-${a.id}`} action={ubahNamaAkunAction} className="space-y-2 border-t-2 border-dashed border-line bg-bg p-4">
                     <input type="hidden" name="id" value={a.id} />
                     <label className="label text-sm" htmlFor={`nm-${a.id}`}>Nama</label>
                     <input id={`nm-${a.id}`} name="nama" defaultValue={a.nama} required className="input" />
                     <label className="label text-sm" htmlFor={`hp-${a.id}`}>No HP / WhatsApp</label>
                     <input id={`hp-${a.id}`} name="hp" type="tel" inputMode="tel" defaultValue={a.hp ?? ""} placeholder="08xxxxxxxxxx" className="input" />
                     <Kirim className="btn w-full">Simpan data</Kirim>
-                    {a.id !== u.id && (a.aktif
-                      ? <Kirim formAction={aktifAkunAction} name="aksi" value="nonaktif" formNoValidate konfirmasi={`Hapus akun ${a.nama}? Akun tidak bisa masuk lagi, tetapi catatan lamanya tetap ada.`} className="min-h-10 w-full text-sm font-black text-[#b42318] underline">Hapus akun</Kirim>
-                      : <Kirim formAction={aktifAkunAction} name="aksi" value="aktifkan" formNoValidate className="btn btn-soft w-full">Aktifkan lagi</Kirim>)}
+                  </form>
+                )}
+                {a.role !== "ortu" && !a.aktif && (
+                  <form action={aktifAkunAction} className="bg-bg px-4 pb-4">
+                    <input type="hidden" name="id" value={a.id} />
+                    <Kirim name="aksi" value="aktifkan" className="btn btn-soft w-full">Aktifkan lagi</Kirim>
                   </form>
                 )}
               </details>
