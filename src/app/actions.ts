@@ -261,8 +261,14 @@ export async function buatTagihanAction(f: FormData) {
   });
 }
 
+/** Kembali ke bulan & saringan SPP yang sedang dibuka. */
+const keSpp = (f: FormData) => {
+  const p = new URLSearchParams(["periode", "status", "q"].flatMap((k) => (str(f, k) ? [[k, str(f, k)]] : [])));
+  return p.size ? `/admin/tagihan?${p}` : "/admin/tagihan";
+};
+
 export async function lunasManualAction(f: FormData) {
-  await jalankan("/admin/tagihan", ["admin"], async (u, db) => {
+  await jalankan(keSpp(f), ["admin"], async (u, db) => {
     await d.tandaiLunasManual(db, u, num(f, "id"));
     return "Ditandai lunas.";
   });
@@ -535,7 +541,7 @@ export async function sppMuridAction(f: FormData) {
 }
 
 export async function ubahTagihanAction(f: FormData) {
-  await jalankan("/admin/tagihan", ["admin"], async (u, db) => {
+  await jalankan(keSpp(f), ["admin"], async (u, db) => {
     if (str(f, "aksi") === "hapus") { await d.hapusTagihan(db, u, num(f, "id")); return "Tagihan dihapus."; }
     if (str(f, "aksi") === "batal") { await d.batalLunas(db, u, num(f, "id")); return "Status lunas dibatalkan. Tagihan kembali belum bayar."; }
     await d.ubahNominalTagihan(db, u, num(f, "id"), rupiahKeAngka(str(f, "jumlah")));

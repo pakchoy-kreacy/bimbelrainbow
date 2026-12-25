@@ -1306,7 +1306,7 @@ export async function ubahNominalTagihan(db: DB, u: SessionUser, tagihanId: numb
 export async function hapusTagihan(db: DB, u: SessionUser, tagihanId: number) {
   butuhPeran(u, "admin");
   const t = await tagihanUntuk(db, u, tagihanId);
-  if (t.status !== "belum") throw new RuleError("Hanya tagihan yang belum dibayar yang bisa dihapus.");
+  if (t.status !== "belum") throw new RuleError(t.status === "lunas" ? "Tagihan ini sudah lunas. Batalkan lunas dulu, baru bisa dihapus." : "Ada bukti bayar yang menunggu. Cek buktinya dulu sebelum menghapus.");
   await db.delete(pembayaran).where(eq(pembayaran.tagihanId, t.id));
   await db.delete(tagihan).where(eq(tagihan.id, t.id));
   await audit(db, u, "hapus_tagihan", "tagihan", t.id);

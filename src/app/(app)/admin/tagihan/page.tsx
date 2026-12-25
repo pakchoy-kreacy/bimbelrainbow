@@ -3,6 +3,8 @@ import { buatTagihanAction, lunasManualAction, ubahTagihanAction } from "@/app/a
 import { InputTanggal } from "@/components/input-tanggal";
 import { Kirim } from "@/components/kirim";
 import { PilihOtomatis } from "@/components/pilih-otomatis";
+import { Ikon } from "@/components/icons";
+import { TombolUbah } from "@/components/tombol-ubah";
 import { getDb } from "@/db";
 import { hariIni, listTagihan } from "@/lib/data";
 import { requireUser } from "@/lib/session";
@@ -33,6 +35,9 @@ export default async function TagihanAdmin({ searchParams }: { searchParams: SP 
   const total = diPeriode.reduce((x, t) => x + t.jumlah, 0);
   const pct = total ? Math.round((masuk / total) * 100) : 0;
   const url = (o: Record<string, string>) => `/admin/tagihan?${new URLSearchParams({ periode, ...(status ? { status } : {}), ...(q ? { q } : {}), ...o })}`;
+
+  // Ikut dikirim di tiap aksi supaya kembali ke bulan & saringan yang sama.
+  const saring = <><input type="hidden" name="periode" value={periode} /><input type="hidden" name="status" value={status} /><input type="hidden" name="q" value={sp.q ?? ""} /></>;
 
   return (
     <>
@@ -76,7 +81,7 @@ export default async function TagihanAdmin({ searchParams }: { searchParams: SP 
         <form action={buatTagihanAction} className="mt-4 space-y-3">
           <div className="grid grid-cols-2 gap-2">
             <div><label className="label text-sm" htmlFor="periode">Bulan</label><input id="periode" name="periode" type="month" defaultValue={bulanIni} required className="input" /></div>
-            <div><label className="label text-sm" htmlFor="jumlah">Nominal umum</label><input id="jumlah" name="jumlah" type="number" min={1} step={1000} defaultValue={250000} required className="input" /></div>
+            <div><label className="label text-sm" htmlFor="jumlah">Nominal umum</label><input id="jumlah" name="jumlah" type="number" min={1} step={1} defaultValue={250000} required className="input" /></div>
           </div>
           <div><label className="label text-sm" htmlFor="jatuhTempo">Jatuh tempo</label><InputTanggal id="jatuhTempo" name="jatuhTempo" defaultValue={`${bulanIni}-10`} required /></div>
           <p className="text-sm font-semibold text-muted">Anak dengan SPP khusus (menu Murid) otomatis memakai nominalnya sendiri.</p>
@@ -96,29 +101,34 @@ export default async function TagihanAdmin({ searchParams }: { searchParams: SP 
         {daftar.map((t) => {
           const st = STATUS[t.status];
           return (
-            <li key={t.id}>
+            <li key={t.id} className="relative">
+              <div className="absolute right-3 top-3 z-10 flex gap-1.5">
+                <TombolUbah target={`ubah-${t.id}`} label={`Ubah tagihan ${t.murid}`} />
+                <form action={ubahTagihanAction}><input type="hidden" name="id" value={t.id} />{saring}
+                  {/* Sudah dibayar: tanpa konfirmasi, server langsung menjelaskan alasannya. */}
+                  <Kirim name="aksi" value="hapus" title="Hapus" aria-label={`Hapus tagihan ${t.murid}`} className={`grid h-11 w-11 place-items-center rounded-2xl active:scale-90 ${t.status === "belum" ? "bg-[#ffe1e1] text-[#b42318]" : "bg-line/60 text-muted"}`}
+                    konfirmasi={t.status === "belum" ? `Hapus tagihan ${t.murid} ${periodeIndo(t.periode)}?` : undefined}><Ikon n="sampah" className="h-5 w-5" /></Kirim></form>
+              </div>
               <details className="group">
                 <summary className="flex cursor-pointer items-center gap-3 px-4 py-3.5 after:hidden">
                   <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary-soft font-black text-primary">{t.murid.charAt(0)}</span>
-                  <span className="min-w-0 flex-1">
+                  <span className="min-w-0 flex-1 pr-24">
                     <span className="block truncate font-black">{t.murid}</span>
-                    <span className="flex items-center gap-1.5 text-xs font-bold text-muted"><span className={`h-2 w-2 rounded-full ${st.dot}`} />{st.label}</span>
+                    <span className="flex items-center gap-1.5 text-xs font-bold text-muted"><span className={`h-2 w-2 rounded-full ${st.dot}`} /><span className="font-black tabular-nums text-ink">{rupiah(t.jumlah)}</span> · {st.label}</span>
                   </span>
-                  <span className="shrink-0 text-right font-black tabular-nums">{rupiah(t.jumlah)}</span>
                 </summary>
                 <div className="space-y-2 bg-bg px-4 pb-4 pt-1">
                   {t.status === "menunggu" && <Link href="/admin/verifikasi" className="btn btn-sun w-full">Cek bukti bayar</Link>}
                   {t.status !== "lunas" && (
-                    <form action={lunasManualAction}><input type="hidden" name="id" value={t.id} /><Kirim className="btn w-full">Tandai lunas (bayar tunai)</Kirim></form>
+                    <form action={lunasManualAction}><input type="hidden" name="id" value={t.id} />{saring}<Kirim className="btn w-full">Tandai lunas (bayar tunai)</Kirim></form>
                   )}
-                  <form action={ubahTagihanAction} className="flex gap-2">
-                    <input type="hidden" name="id" value={t.id} />
+                  <form id={`ubah-${t.id}`} action={ubahTagihanAction} className="flex gap-2">
+                    <input type="hidden" name="id" value={t.id} />{saring}
                     <input name="jumlah" inputMode="numeric" defaultValue={t.jumlah} aria-label={`Nominal ${t.murid}`} className="input min-w-0 flex-1" />
-                    <Kirim name="aksi" value="simpan" className="btn btn-soft !px-4">Ubah</Kirim>
-                    {t.status === "belum" && <Kirim name="aksi" value="hapus" konfirmasi={`Hapus tagihan ${t.murid}?`} className="btn btn-warn !px-4">Hapus</Kirim>}
+                    <Kirim name="aksi" value="simpan" className="btn btn-soft !px-4">Simpan</Kirim>
                   </form>
                   {t.status === "lunas" && (
-                    <form action={ubahTagihanAction}><input type="hidden" name="id" value={t.id} />
+                    <form action={ubahTagihanAction}><input type="hidden" name="id" value={t.id} />{saring}
                       <Kirim name="aksi" value="batal" konfirmasi={`Batalkan lunas ${t.murid}?`} className="btn btn-warn w-full">Batalkan lunas</Kirim></form>
                   )}
                   {t.status === "lunas" && <a href={`/kwitansi/${t.id}`} className="btn btn-soft block w-full text-center">Lihat kwitansi</a>}
