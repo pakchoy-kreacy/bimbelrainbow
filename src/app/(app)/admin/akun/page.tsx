@@ -63,7 +63,7 @@ export default async function Akun({ searchParams }: { searchParams: SP }) {
       <div className="flex gap-1 overflow-x-auto rounded-2xl bg-primary-soft p-1" aria-label="Saring peran">
         {[["", `Semua (${semua.length})`], ["ortu", `Anak (${jumlah("ortu")})`], ["tutor", `Guru (${jumlah("tutor")})`], ["admin", `Admin (${jumlah("admin")})`]].map(([r, t]) => (
           <Link key={r} href={tautan(r)} aria-current={peran === r ? "true" : undefined}
-            className={`shrink-0 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-black ${peran === r ? "bg-white text-primary shadow-sm" : "text-primary/75"}`}>{t}</Link>
+            className={`grow whitespace-nowrap rounded-xl px-1.5 py-2.5 text-center text-[.8rem] font-black ${peran === r ? "bg-white text-primary shadow-sm" : "text-primary/75"}`}>{t}</Link>
         ))}
       </div>
       {akun.length === 0 && <p className="card p-4 font-semibold text-muted">Tidak ada akun yang cocok{q ? ` dengan "${sp.q}"` : ""}.</p>}

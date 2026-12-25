@@ -12,7 +12,7 @@ export default async function Pengaturan({ searchParams }: { searchParams: SP })
   const c = await infoCabang(getDb(), u);
   return (
     <>
-      <Title back="/profil" ikon="kunci">Pengaturan</Title>
+      <Title back="/profil" ikon="sekolah">Pengaturan</Title>
       <Flash err={sp.err} msg={sp.msg} />
 
       <section className="card space-y-3 p-5">

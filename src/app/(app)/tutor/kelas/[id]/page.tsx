@@ -65,7 +65,7 @@ export default async function KelasPage({ params, searchParams }: { params: Prom
             </span>
           </summary>
           <div className="mt-4 space-y-3">
-          <Link href={`/anak/${p.murid.id}`} className="text-sm font-black text-primary underline">Lihat & betulkan nilai, modul, catatan</Link>
+          <Link href={`/anak/${p.murid.id}`} className="inline-flex min-h-11 items-center text-sm font-black text-primary underline">Lihat & betulkan nilai, modul, catatan</Link>
           <form action={pertemuanAction} className="space-y-3 rounded-2xl bg-bg p-3">
             <input type="hidden" name="kelasId" value={kelasId} /><input type="hidden" name="muridId" value={p.murid.id} />
             {(["Baca", "Tulis", "Hitung"] as const).map((mp) => {

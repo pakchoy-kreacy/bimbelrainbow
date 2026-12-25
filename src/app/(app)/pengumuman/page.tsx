@@ -3,7 +3,7 @@ import { Kirim } from "@/components/kirim";
 import { getDb } from "@/db";
 import { listKelas, listPengumuman } from "@/lib/data";
 import { requireUser } from "@/lib/session";
-import { Flash, Title, tglIndo, type SP } from "@/components/ui";
+import { Kosong, Flash, Title, tglIndo, type SP } from "@/components/ui";
 
 export default async function Pengumuman({ searchParams }: { searchParams: SP }) {
   const u = await requireUser();
@@ -30,7 +30,7 @@ export default async function Pengumuman({ searchParams }: { searchParams: SP })
         </form>
         </details>
       )}
-      {daftar.length === 0 && <p className="card p-4 text-muted">Belum ada pengumuman.</p>}
+      {daftar.length === 0 && <Kosong ikon="toa" judul="Belum ada pengumuman">{u.role === "ortu" ? "Info dari bimbel akan muncul di sini." : "Pengumuman yang dikirim akan tampil di sini."}</Kosong>}
       <ul className="space-y-3">
         {daftar.map((p) => (
           <li key={p.id} className="card space-y-1 p-4">

@@ -92,6 +92,14 @@ select.input { appearance: auto; }
 
 /* Lipatan (details) dengan panah sendiri yang berputar saat dibuka. */
 summary { list-style: none; display: flex; align-items: center; gap: .5rem; }
+/* Seluruh kartu lipat bisa diketuk, bukan hanya tulisannya. */
+summary { position: relative; min-height: 1.75rem; -webkit-tap-highlight-color: transparent; }
+summary:active { opacity: .7; }
+details:not([class*="p-"]) > summary { min-height: 2.75rem; }
+details[class*="p-3"] > summary::before { content: ""; position: absolute; inset: -.75rem; }
+details[class*="p-4"] > summary::before { content: ""; position: absolute; inset: -1rem; }
+details[class*="p-5"] > summary::before { content: ""; position: absolute; inset: -1.25rem; }
+details[open] > summary::before { bottom: -.25rem !important; }
 summary::-webkit-details-marker { display: none; }
 summary::after {
   content: ""; margin-left: auto; flex: none; width: .6rem; height: .6rem;

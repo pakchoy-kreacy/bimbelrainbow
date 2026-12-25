@@ -3,7 +3,7 @@ import { Kirim } from "@/components/kirim";
 import { getDb } from "@/db";
 import { listPembayaranMenunggu } from "@/lib/data";
 import { requireUser } from "@/lib/session";
-import { Flash, Title, rupiah, tglIndo, type SP , periodeIndo } from "@/components/ui";
+import { Kosong, Flash, Title, rupiah, tglIndo, type SP , periodeIndo } from "@/components/ui";
 
 export default async function Verifikasi({ searchParams }: { searchParams: SP }) {
   const u = await requireUser("admin");
@@ -13,7 +13,7 @@ export default async function Verifikasi({ searchParams }: { searchParams: SP })
     <>
       <Title back="/admin" ikon="centang">Verifikasi pembayaran</Title>
       <Flash err={sp.err} msg={sp.msg} />
-      {antre.length === 0 && <p className="card p-4 text-muted">Tidak ada bukti yang menunggu.</p>}
+      {antre.length === 0 && <Kosong ikon="centang" judul="Semua sudah dicek">Bukti bayar baru dari orang tua akan muncul di sini.</Kosong>}
       <ul className="space-y-3">
         {antre.map((p) => (
           <li key={p.id} className="card space-y-3 p-4">

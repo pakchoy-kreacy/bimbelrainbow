@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getDb } from "@/db";
 import { listKelas, muridDiKelas } from "@/lib/data";
 import { requireUser } from "@/lib/session";
-import { Flash, Title, type SP } from "@/components/ui";
+import { Kosong, Flash, Title, type SP } from "@/components/ui";
 
 export default async function Tutor({ searchParams }: { searchParams: SP }) {
   const u = await requireUser("tutor");
@@ -14,7 +14,7 @@ export default async function Tutor({ searchParams }: { searchParams: SP }) {
     <>
       <Title ikon="sekolah">Sesi saya</Title>
       <Flash err={sp.err} msg={sp.msg} />
-      {kelas.length === 0 && <p className="card p-4 text-muted">Belum ada kelas.</p>}
+      {kelas.length === 0 && <Kosong ikon="sekolah" judul="Belum ada sesi">Minta admin memasangkan Anda ke sesi.</Kosong>}
       <ul className="space-y-3">
         {kelas.map((k, i) => (
           <li key={k.id}>

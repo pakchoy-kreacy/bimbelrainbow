@@ -27,7 +27,7 @@ export default async function Rekap({ searchParams }: { searchParams: SP }) {
         <div><label className="label text-sm" htmlFor="bulan">Bulan</label><input id="bulan" name="bulan" type="month" defaultValue={bulan} className="input" /></div>
         <div><label className="label text-sm" htmlFor="kelas">Sesi</label>
           <select id="kelas" name="kelas" defaultValue={kelasId ?? 0} className="input">
-            <option value={0}>Semua kelas{u.role === "tutor" ? " saya" : ""}</option>
+            <option value={0}>Semua sesi{u.role === "tutor" ? " saya" : ""}</option>
             {kelas.map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}
           </select></div>
         <Kirim className="btn btn-soft col-span-2">Tampilkan</Kirim>

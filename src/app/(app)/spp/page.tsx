@@ -5,7 +5,7 @@ import { buktiAction } from "@/app/actions";
 import { getDb } from "@/db";
 import { infoCabang, listMurid, listTagihan } from "@/lib/data";
 import { pilihAnak, requireUser } from "@/lib/session";
-import { Flash, Pilih, Title, rupiah, tglIndo, type SP, periodeIndo } from "@/components/ui";
+import { Kosong, Flash, Pilih, Title, rupiah, tglIndo, type SP, periodeIndo } from "@/components/ui";
 import { Ikon3D } from "@/components/ikon3d";
 
 const LABEL = { belum: "Belum bayar", menunggu: "Menunggu dicek admin", lunas: "Lunas" } as const;
@@ -42,7 +42,7 @@ export default async function Spp({ searchParams }: { searchParams: SP }) {
         <p className="font-bold">Bayar paling lambat <b className="text-pink">tanggal 10 setiap bulan</b>. Terima kasih atas ketepatannya.</p>
       </div>
 
-      {tagihan.length === 0 && <p className="card p-4 font-semibold text-muted">Belum ada tagihan untuk {aktif?.nama ?? "anak ini"}.</p>}
+      {tagihan.length === 0 && <Kosong ikon="uang" judul="Belum ada tagihan">Tagihan {aktif?.nama ?? "anak ini"} akan muncul di sini.</Kosong>}
       <ul className="space-y-3">
         {tagihan.map((t) => (
           <li key={t.id} className="card space-y-3 p-4">

@@ -20,8 +20,8 @@ type Menu = { href: string; t: string; d: string; i: NamaIkon3D };
 
 const MENU_ADMIN: Menu[] = [
   { href: "/rekap", t: "Rekap bulanan", d: "Kehadiran, perkembangan, SPP; unduh Excel", i: "grafik" },
-  { href: "/admin/pengaturan", t: "Pengaturan", d: "QRIS dan profil bimbel", i: "kunci" },
-  { href: "/admin/akun", t: "Akun & PIN", d: "Tambah guru/admin, reset PIN lupa", i: "orang" },
+  { href: "/admin/pengaturan", t: "Pengaturan", d: "QRIS dan profil bimbel", i: "sekolah" },
+  { href: "/admin/akun", t: "Akun & PIN", d: "Tambah guru/admin, reset PIN lupa", i: "kunci" },
   { href: "/admin/verifikasi", t: "Verifikasi bayar", d: "Cek bukti transfer orang tua", i: "centang" },
   { href: "/persetujuan", t: "Izin / sakit", d: "Pengajuan yang menunggu", i: "sakit" },
   { href: "/pengumuman", t: "Pengumuman", d: "Kirim info ke orang tua", i: "toa" },
@@ -54,7 +54,7 @@ export default async function Profil() {
     <>
       <Title ikon={u.role === "admin" ? "lainnya" : "orang"}>{u.role === "admin" ? "Menu lainnya" : "Profil"}</Title>
       <div className="card flex items-center gap-4 p-5">
-        <span className="grid h-14 w-14 place-items-center rounded-2xl bg-primary text-2xl font-black text-white">{u.nama.charAt(0).toUpperCase()}</span>
+        <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-primary text-2xl font-black text-white">{u.nama.charAt(0).toUpperCase()}</span>
         <div><div className="text-xl font-black">{u.nama}</div><div className="font-bold text-muted">{ROLE[u.role]} · {cab?.nama}</div><div className="text-sm font-semibold text-muted">{TUGAS[u.role]}</div></div>
       </div>
 

@@ -4,7 +4,7 @@ import { Kirim } from "@/components/kirim";
 import { getDb } from "@/db";
 import { hariIni, listIzin, listKelas, listMurid, jadwalMurid } from "@/lib/data";
 import { pilihAnak, requireUser } from "@/lib/session";
-import { Flash, Pilih, Title, tglIndo, type SP } from "@/components/ui";
+import { Kosong, Flash, Pilih, Title, tglIndo, type SP } from "@/components/ui";
 
 const STATUS = { menunggu: "Menunggu", disetujui: "Disetujui", ditolak: "Ditolak" } as const;
 const WARNA = { menunggu: "bg-amber-100 text-amber-800", disetujui: "bg-green-100 text-green-800", ditolak: "bg-red-100 text-red-700" } as const;
@@ -37,7 +37,7 @@ export default async function Izin({ searchParams }: { searchParams: SP }) {
         </form>
       )}
       <h2 className="font-extrabold">Riwayat pengajuan</h2>
-      {riwayat.length === 0 && <p className="text-muted">Belum ada pengajuan.</p>}
+      {riwayat.length === 0 && <Kosong ikon="catatan" judul="Belum ada pengajuan" />}
       <ul className="space-y-2">
         {riwayat.map((r) => (
           <li key={r.id} className="card flex items-center justify-between p-4">

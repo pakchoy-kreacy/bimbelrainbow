@@ -77,9 +77,9 @@ export default async function Admin({ searchParams }: { searchParams: SP }) {
       <section className="space-y-2">
         <div className="flex items-baseline justify-between">
           <h2 className="font-black">Sesi ({kelas.length}) · {d.jumlahMurid} murid aktif</h2>
-          <Link href="/admin/kelas" className="text-sm font-extrabold text-primary">Kelola</Link>
+          <Link href="/admin/kelas" className="-my-3 px-2 py-3 text-sm font-extrabold text-primary">Kelola</Link>
         </div>
-        {kelas.length === 0 && <p className="card p-4 font-semibold text-muted">Belum ada kelas. Buat di menu Sesi, atau impor Excel di menu Murid.</p>}
+        {kelas.length === 0 && <p className="card p-4 font-semibold text-muted">Belum ada sesi. Buat di menu Sesi, atau impor Excel di menu Murid.</p>}
         <ul className="space-y-2">
           {kelas.map((k) => (
             <li key={k.id}><Link href={`/tutor/kelas/${k.id}`} className="card flex items-center justify-between p-4 font-extrabold">{k.nama}<span className="text-sm text-primary">Isi absen & nilai</span></Link></li>

@@ -7,7 +7,7 @@ import { getDb } from "@/db";
 import { listKelas, listMurid, listMuridArsip, rekapBiodata } from "@/lib/data";
 import { requireUser } from "@/lib/session";
 import { PANDUAN_KOLOM } from "@/lib/excel";
-import { Flash, Title, rupiah, type SP } from "@/components/ui";
+import { Kosong, Flash, Title, rupiah, type SP } from "@/components/ui";
 import { Ikon } from "@/components/icons";
 
 const kunciNama = (n: string) => n.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -95,7 +95,7 @@ export default async function MuridPage({ searchParams }: { searchParams: SP }) 
         </section>
       )}
       <h2 className="font-black">{murid.length} murid aktif</h2>
-      {murid.length === 0 && <p className="card p-4 font-semibold text-muted">Belum ada murid. Mulai dengan impor Excel di atas.</p>}
+      {murid.length === 0 && <Kosong ikon="anak" judul="Belum ada murid">Mulai dengan impor Excel di atas.</Kosong>}
       {murid.length > 0 && (
         <ul className="card divide-y divide-line overflow-hidden p-0">
           {murid.map((m) => (
@@ -146,8 +146,8 @@ export default async function MuridPage({ searchParams }: { searchParams: SP }) 
                     </form>
                   )}
                   <div className="flex items-center justify-between gap-3">
-                    <form action={hapusMuridAction}><input type="hidden" name="id" value={m.id} /><Kirim konfirmasi={`Hapus ${m.nama} permanen? Pakai ini hanya untuk nama dobel.`} className="text-sm font-black text-[#b42318] underline">Hapus (nama dobel)</Kirim></form>
-                    <form action={arsipMuridAction}><input type="hidden" name="id" value={m.id} /><Kirim konfirmasi={`Arsipkan ${m.nama}? Orang tuanya tidak bisa masuk sampai diaktifkan lagi.`} className="text-sm font-black text-[#b42318] underline">Arsipkan (anak keluar)</Kirim></form>
+                    <form action={hapusMuridAction}><input type="hidden" name="id" value={m.id} /><Kirim konfirmasi={`Hapus ${m.nama} permanen? Pakai ini hanya untuk nama dobel.`} className="min-h-11 text-sm font-black text-[#b42318] underline">Hapus (nama dobel)</Kirim></form>
+                    <form action={arsipMuridAction}><input type="hidden" name="id" value={m.id} /><Kirim konfirmasi={`Arsipkan ${m.nama}? Orang tuanya tidak bisa masuk sampai diaktifkan lagi.`} className="min-h-11 text-sm font-black text-[#b42318] underline">Arsipkan (anak keluar)</Kirim></form>
                   </div>
                 </div>
               </details>

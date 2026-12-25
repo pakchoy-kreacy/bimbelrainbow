@@ -3,7 +3,7 @@ import { Kirim } from "@/components/kirim";
 import { getDb } from "@/db";
 import { listIzin } from "@/lib/data";
 import { requireUser } from "@/lib/session";
-import { Flash, Title, tglIndo, type SP } from "@/components/ui";
+import { Kosong, Flash, Title, tglIndo, type SP } from "@/components/ui";
 
 export default async function Persetujuan({ searchParams }: { searchParams: SP }) {
   const u = await requireUser("tutor", "admin");
@@ -14,7 +14,7 @@ export default async function Persetujuan({ searchParams }: { searchParams: SP }
       <Title ikon="sakit">Pengajuan izin / sakit</Title>
       <Flash err={sp.err} msg={sp.msg} />
       {u.role === "admin" && <p className="text-sm text-muted">Admin dapat memutuskan setelah 24 jam tanpa respons tutor.</p>}
-      {menunggu.length === 0 && <p className="card p-4 text-muted">Tidak ada pengajuan yang menunggu.</p>}
+      {menunggu.length === 0 && <Kosong ikon="centang" judul="Tidak ada pengajuan">Izin atau sakit dari orang tua akan muncul di sini.</Kosong>}
       <ul className="space-y-3">
         {menunggu.map((r) => (
           <li key={r.id} className="card space-y-2 p-4">

@@ -22,6 +22,17 @@ export function Title({ children, back, ikon }: { children: React.ReactNode; bac
   );
 }
 
+/** Keadaan kosong: ikon, judul singkat, dan arahan langkah berikutnya. */
+export function Kosong({ ikon, judul, children }: { ikon: NamaIkon3D; judul: string; children?: React.ReactNode }) {
+  return (
+    <div className="card p-6 text-center">
+      <Ikon3D n={ikon} size={64} className="mx-auto" />
+      <p className="mt-2 font-black">{judul}</p>
+      {children && <p className="text-sm font-semibold text-muted">{children}</p>}
+    </div>
+  );
+}
+
 export const rupiah = (n: number) => "Rp" + n.toLocaleString("id-ID");
 export const HARI = ["", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
 export const tglIndo = (t: string | Date) =>

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getDb } from "@/db";
 import { jadwalMurid, listMurid } from "@/lib/data";
 import { pilihAnak, requireUser } from "@/lib/session";
-import { HARI, Pilih, Title, type SP } from "@/components/ui";
+import { Kosong, HARI, Pilih, Title, type SP } from "@/components/ui";
 
 export default async function Jadwal({ searchParams }: { searchParams: SP }) {
   const u = await requireUser("ortu");
@@ -16,7 +16,7 @@ export default async function Jadwal({ searchParams }: { searchParams: SP }) {
       <Title back="/beranda" ikon="kalender">Jadwal belajar</Title>
       <Pilih anak={anak} aktif={aktif?.id ?? 0} base="/jadwal" />
       {aktif && <p className="font-bold">{aktif.nama}</p>}
-      {jadwal.length === 0 && <p className="card p-4 text-muted">Belum ada jadwal.</p>}
+      {jadwal.length === 0 && <Kosong ikon="kalender" judul="Belum ada jadwal">Jadwal muncul setelah admin memasukkan anak ke sesi.</Kosong>}
       <ul className="space-y-3">
         {jadwal.map((j, i) => (
           <li key={i} className="card flex items-center gap-4 p-4">
