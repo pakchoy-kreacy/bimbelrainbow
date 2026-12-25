@@ -527,26 +527,21 @@ export async function listAkun(db: DB, u: SessionUser) {
 export async function dasbor(db: DB, u: SessionUser) {
   butuhPeran(u, "admin");
   const cab = u.cabangId;
-  const [{ n: izin }] = await db.select({ n: sql<number>`count(*)::int` }).from(pengajuanIzin)
-    .where(and(eq(pengajuanIzin.cabangId, cab), eq(pengajuanIzin.status, "menunggu")));
-  const [{ n: bukti }] = await db.select({ n: sql<number>`count(*)::int` }).from(pembayaran)
-    .where(and(eq(pembayaran.cabangId, cab), eq(pembayaran.status, "menunggu")));
-  const [{ n: tunggakan }] = await db.select({ n: sql<number>`count(*)::int` }).from(tagihan)
-    .where(and(eq(tagihan.cabangId, cab), eq(tagihan.status, "belum"), lte(tagihan.jatuhTempo, hariIni())));
-  const [{ n: murids }] = await db.select({ n: sql<number>`count(*)::int` }).from(murid)
-    .where(and(eq(murid.cabangId, cab), eq(murid.aktif, true)));
-  const hitung = async (t: typeof users | typeof levels | typeof kelas | typeof tagihan | typeof modul, extra?: SQL) => {
-    const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(t).where(and(eq(t.cabangId, cab), extra));
-    return n;
-  };
-  const persiapan = {
-    guru: await hitung(users, eq(users.role, "tutor")),
-    level: await hitung(levels),
-    modul: await hitung(modul),
-    kelas: await hitung(kelas),
-    jadwal: (await db.select({ id: jadwal.id }).from(jadwal).where(eq(jadwal.cabangId, cab)).limit(1)).length,
-    tagihan: await hitung(tagihan),
-  };
+  const jml = async (q: Promise<{ n: number }[]>) => (await q)[0].n;
+  const n = sql<number>`count(*)::int`;
+  const hitung = (t: typeof users | typeof levels | typeof kelas | typeof tagihan | typeof modul, extra?: SQL) =>
+    jml(db.select({ n }).from(t).where(and(eq(t.cabangId, cab), extra)));
+  // Semua hitungan dijalankan bersamaan: satu putaran ke database, bukan sepuluh.
+  const [izin, bukti, tunggakan, murids, guru, level, mdl, kls, jd, tgh] = await Promise.all([
+    jml(db.select({ n }).from(pengajuanIzin).where(and(eq(pengajuanIzin.cabangId, cab), eq(pengajuanIzin.status, "menunggu")))),
+    jml(db.select({ n }).from(pembayaran).where(and(eq(pembayaran.cabangId, cab), eq(pembayaran.status, "menunggu")))),
+    jml(db.select({ n }).from(tagihan).where(and(eq(tagihan.cabangId, cab), eq(tagihan.status, "belum"), lte(tagihan.jatuhTempo, hariIni())))),
+    jml(db.select({ n }).from(murid).where(and(eq(murid.cabangId, cab), eq(murid.aktif, true)))),
+    hitung(users, eq(users.role, "tutor")), hitung(levels), hitung(modul), hitung(kelas),
+    db.select({ id: jadwal.id }).from(jadwal).where(eq(jadwal.cabangId, cab)).limit(1),
+    hitung(tagihan),
+  ]);
+  const persiapan = { guru, level, modul: mdl, kelas: kls, jadwal: jd.length, tagihan: tgh };
   return { izinMenunggu: izin, buktiMenunggu: bukti, tunggakan, jumlahMurid: murids, persiapan };
 }
 
@@ -711,17 +706,19 @@ export async function infoCabang(db: DB, u: SessionUser) {
 
 export async function strukturBelajar(db: DB, u: SessionUser) {
   butuhPeran(u, "admin");
-  const lv = await daftarLevel(db, u);
-  const mod = await db.select().from(modul).where(eq(modul.cabangId, u.cabangId)).orderBy(asc(modul.urutan));
-  const kls = await db.select({
-    id: kelas.id, nama: kelas.nama, tutorId: kelas.tutorId, levelId: kelas.levelId, tutor: users.nama,
-  }).from(kelas).innerJoin(users, eq(users.id, kelas.tutorId)).where(eq(kelas.cabangId, u.cabangId)).orderBy(asc(kelas.nama));
-  const jd = await db.select().from(jadwal).where(eq(jadwal.cabangId, u.cabangId)).orderBy(asc(jadwal.hari), asc(jadwal.jamMulai));
-  const anggota = await db.select({ kelasId: kelasMurid.kelasId, muridId: murid.id, nama: murid.nama }).from(kelasMurid)
-    .innerJoin(murid, eq(murid.id, kelasMurid.muridId))
-    .where(and(eq(murid.cabangId, u.cabangId), eq(murid.aktif, true))).orderBy(asc(murid.nama));
-  const tutor = await db.select({ id: users.id, nama: users.nama }).from(users)
-    .where(and(eq(users.cabangId, u.cabangId), inArray(users.role, ["tutor", "admin"]), eq(users.aktif, true))).orderBy(asc(users.nama));
+  const [lv, mod, kls, jd, anggota, tutor] = await Promise.all([
+    daftarLevel(db, u),
+    db.select().from(modul).where(eq(modul.cabangId, u.cabangId)).orderBy(asc(modul.urutan)),
+    db.select({
+      id: kelas.id, nama: kelas.nama, tutorId: kelas.tutorId, levelId: kelas.levelId, tutor: users.nama,
+    }).from(kelas).innerJoin(users, eq(users.id, kelas.tutorId)).where(eq(kelas.cabangId, u.cabangId)).orderBy(asc(kelas.nama)),
+    db.select().from(jadwal).where(eq(jadwal.cabangId, u.cabangId)).orderBy(asc(jadwal.hari), asc(jadwal.jamMulai)),
+    db.select({ kelasId: kelasMurid.kelasId, muridId: murid.id, nama: murid.nama }).from(kelasMurid)
+      .innerJoin(murid, eq(murid.id, kelasMurid.muridId))
+      .where(and(eq(murid.cabangId, u.cabangId), eq(murid.aktif, true))).orderBy(asc(murid.nama)),
+    db.select({ id: users.id, nama: users.nama }).from(users)
+      .where(and(eq(users.cabangId, u.cabangId), inArray(users.role, ["tutor", "admin"]), eq(users.aktif, true))).orderBy(asc(users.nama)),
+  ]);
   return {
     level: lv.map((l) => ({ ...l, modul: mod.filter((m) => m.levelId === l.id) })),
     kelas: kls.map((k) => ({
