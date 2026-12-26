@@ -4,7 +4,7 @@ import { createDb, type DB } from "@/db";
 import { migrateDb } from "@/db/migrate";
 import { seed, DEMO_PIN } from "@/db/seed";
 import { absensi, cabang, murid, pengajuanIzin, users } from "@/db/schema";
-import { aturPinCadangan, gantiPinSendiri, loginOrtu, loginStaf, type SessionUser } from "./auth-core";
+import { aturPinCadangan, gantiPinSendiri, idAnakDariNama, loginOrtu, loginStaf, type SessionUser } from "./auth-core";
 import { bacaExcel, templateExcel } from "./excel";
 import writeXlsxFile from "write-excel-file/node";
 import * as d from "./data";
@@ -635,5 +635,21 @@ describe("koreksi data (ubah / hapus)", () => {
     await d.ubahNamaAkun(db, admin, id, "Guru Uji", "081299990000");
     await d.aturAktifAkun(db, admin, id, false);
     expect((await d.listAkun(db, admin)).find((a) => a.id === id)).toMatchObject({ aktif: false, hp: "081299990000" });
+  });
+});
+
+describe("login nama berakhiran titik", () => {
+  it("nama tersimpan 'Biru W.' tetap bisa masuk, dan 'Vika' tidak tertukar dengan 'Vika.'", async () => {
+    const { murid: tMurid, users: tUsers } = await import("@/db/schema");
+    const buat = async (nama: string) => {
+      const [o] = await db.insert(tUsers).values({ cabangId: s.admin.cabangId, role: "ortu", nama: `Ortu ${nama}` }).returning();
+      await db.insert(tMurid).values({ cabangId: s.admin.cabangId, nama, ortuId: o.id });
+      return o.id;
+    };
+    const biru = await buat("Biru W."), polos = await buat("Vikatest"), titik = await buat("Vikatest.");
+    for (const n of ["Biru W.", "biru w"]) expect((await loginOrtu(db, n, "123456")).id).toBe(biru);
+    expect(await idAnakDariNama(db, biru, "Biru W.")).not.toBeNull();
+    expect((await loginOrtu(db, "Vikatest", "123456")).id).toBe(polos);
+    expect((await loginOrtu(db, "Vikatest.", "123456")).id).toBe(titik);
   });
 });

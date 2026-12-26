@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type { DB } from "@/db";
 import { cabang, logAudit, murid, users } from "@/db/schema";
 
@@ -106,23 +107,27 @@ export async function aturPinCadangan(db: DB, admin: SessionUser, pinBaru: strin
   await db.insert(logAudit).values({ cabangId: admin.cabangId, userId: admin.id, aksi: "ganti_pin_cadangan", entitas: "cabang", entitasId: admin.cabangId });
 }
 
+const samaPersis = (kolom: AnyPgColumn, nama: string) => sql`lower(${kolom}) = ${nama.trim().toLowerCase()}`;
+/** Nama tersimpan bisa berakhiran titik ("Biru W."), jadi kedua sisi dirapikan sebelum dibandingkan. */
+const samaRapi = (kolom: AnyPgColumn, nama: string) =>
+  sql`lower(regexp_replace(regexp_replace(trim(${kolom}), '[[:space:]]+', ' ', 'g'), '[.,;[:space:]]+$', '')) = ${normalNama(nama).toLowerCase()}`;
+
 /** Login orang tua: nama anak (tanpa beda huruf besar/kecil) + PIN. */
 export async function loginOrtu(db: DB, namaAnak: string, pin: string): Promise<SessionUser> {
-  const nama = normalNama(namaAnak).toLowerCase();
-  if (!nama || !pin) throw new AuthError("Isi nama anak dan PIN.");
-  const ortuIds = db.select({ id: murid.ortuId }).from(murid)
-    .where(and(eq(murid.aktif, true), sql`lower(${murid.nama}) = ${nama}`));
-  const kandidat = await db.select().from(users).where(and(eq(users.role, "ortu"), inArray(users.id, ortuIds)));
-  return cekDanMasuk(db, kandidat, pin);
+  if (!normalNama(namaAnak) || !pin) throw new AuthError("Isi nama anak dan PIN.");
+  const cari = (syarat: SQL) => db.select().from(users).where(and(eq(users.role, "ortu"), inArray(users.id,
+    db.select({ id: murid.ortuId }).from(murid).where(and(eq(murid.aktif, true), syarat)))));
+  // Nama persis didahulukan agar "Vika" dan "Vika." tidak tertukar.
+  const persis = await cari(samaPersis(murid.nama, namaAnak));
+  return cekDanMasuk(db, persis.length ? persis : await cari(samaRapi(murid.nama, namaAnak)), pin);
 }
 
 /** Login tutor/admin: nama + PIN. */
 export async function loginStaf(db: DB, namaRaw: string, pin: string): Promise<SessionUser> {
-  const nama = normalNama(namaRaw).toLowerCase();
-  if (!nama || !pin) throw new AuthError("Isi nama dan PIN.");
-  const kandidat = await db.select().from(users)
-    .where(and(inArray(users.role, ["tutor", "admin"]), sql`lower(${users.nama}) = ${nama}`));
-  return cekDanMasuk(db, kandidat, pin);
+  if (!normalNama(namaRaw) || !pin) throw new AuthError("Isi nama dan PIN.");
+  const cari = (syarat: SQL) => db.select().from(users).where(and(inArray(users.role, ["tutor", "admin"]), syarat));
+  const persis = await cari(samaPersis(users.nama, namaRaw));
+  return cekDanMasuk(db, persis.length ? persis : await cari(samaRapi(users.nama, namaRaw)), pin);
 }
 
 /** Pengguna mengganti PIN utamanya sendiri. */
@@ -147,8 +152,9 @@ export async function namaStafLogin(db: DB) {
 
 /** Id anak (milik orang tua ini) yang namanya dipakai untuk login. */
 export async function idAnakDariNama(db: DB, ortuId: number, namaAnak: string) {
-  const [m] = await db.select({ id: murid.id }).from(murid)
-    .where(and(eq(murid.ortuId, ortuId), eq(murid.aktif, true), sql`lower(${murid.nama}) = ${normalNama(namaAnak).toLowerCase()}`));
+  const cari = (syarat: SQL) => db.select({ id: murid.id }).from(murid)
+    .where(and(eq(murid.ortuId, ortuId), eq(murid.aktif, true), syarat));
+  const m = (await cari(samaPersis(murid.nama, namaAnak)))[0] ?? (await cari(samaRapi(murid.nama, namaAnak)))[0];
   return m?.id ?? null;
 }
 
