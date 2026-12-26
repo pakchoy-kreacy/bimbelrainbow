@@ -1002,18 +1002,18 @@ async function imporBarisGuru(db: DB, u: SessionUser, rows: BarisImpor[]) {
 
 /** Daftar kelas + nama anak untuk dropdown halaman masuk (permintaan pemilik). */
 export async function daftarMasukAnak(db: DB) {
-  const rows = await db.select({ anak: murid.nama, kelas: kelas.nama }).from(murid)
+  const rows = await db.select({ id: murid.id, anak: murid.nama, kelas: kelas.nama }).from(murid)
     .leftJoin(kelasMurid, eq(kelasMurid.muridId, murid.id))
     .leftJoin(kelas, eq(kelas.id, kelasMurid.kelasId))
     .where(eq(murid.aktif, true));
-  const peta = new Map<string, Set<string>>();
+  const peta = new Map<string, { id: number; nama: string }[]>();
   for (const r of rows) {
     const k = r.kelas ?? "Belum ada sesi";
-    if (!peta.has(k)) peta.set(k, new Set());
-    peta.get(k)!.add(r.anak);
+    if (!peta.has(k)) peta.set(k, []);
+    peta.get(k)!.push({ id: r.id, nama: r.anak });
   }
   return [...peta.entries()].sort(([a], [b]) => a.localeCompare(b))
-    .map(([k, s]) => ({ kelas: k, anak: [...s].sort((a, b) => a.localeCompare(b)) }));
+    .map(([k, s]) => ({ kelas: k, anak: s.sort((a, b) => a.nama.localeCompare(b.nama)) }));
 }
 
 // ---------- Notifikasi (lonceng) ----------
@@ -1248,12 +1248,17 @@ export async function getBiodata(db: DB, u: SessionUser, muridId: number) {
   bolehBiodata(u);
   const m = await getMurid(db, u, muridId);
   const [b] = await db.select().from(biodataMurid).where(eq(biodataMurid.muridId, m.id));
-  return { murid: m, biodata: b ?? null };
+  // Orang tua masuk tanpa PIN, jadi isi biodata (akta, alamat, HP) hanya dibuka untuk admin.
+  return { murid: m, terisi: !!b, biodata: u.role === "admin" ? b ?? null : null };
 }
 
 export async function simpanBiodata(db: DB, u: SessionUser, muridId: number, p: IsiBiodata) {
   bolehBiodata(u);
   const m = await getMurid(db, u, muridId);
+  if (u.role === "ortu") {
+    const [ada] = await db.select({ id: biodataMurid.muridId }).from(biodataMurid).where(eq(biodataMurid.muridId, m.id));
+    if (ada) throw new RuleError("Biodata sudah terisi. Hubungi admin bimbel bila ada yang perlu diubah.");
+  }
   const teks = (v?: string | null) => (v ? normalNama(v) : null);
   const namaLengkap = teks(p.namaLengkap), tempatLahir = teks(p.tempatLahir);
   if (!namaLengkap || !tempatLahir) throw new RuleError("Nama lengkap dan tempat lahir wajib diisi sesuai akta.");

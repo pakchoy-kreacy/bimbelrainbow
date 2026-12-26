@@ -9,7 +9,7 @@ import { SkyDecor } from "@/components/sky-decor";
 type SP = Promise<{ err?: string }>;
 
 export default async function GantiPin({ searchParams }: { searchParams: SP }) {
-  const u = await requireUser();
+  const u = await requireUser("tutor", "admin");
   const sp = await searchParams;
   return (
     <main className="sky relative min-h-dvh overflow-hidden">

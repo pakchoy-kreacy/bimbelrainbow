@@ -30,7 +30,7 @@ export default async function Beranda({ searchParams }: { searchParams: SP }) {
     : [null, [], [], []];
 
   const belum = tagihan.filter((t) => t.status === "belum");
-  const bio = aktif ? (await getBiodata(db, u, aktif.id)).biodata : null;
+  const bio = aktif ? (await getBiodata(db, u, aktif.id)).terisi : null;
   const infoBaru = info.filter((x) => !x.dibaca).length;
   const { hari, jam } = sekarangJakarta();
   const berikut = jadwal.find((j) => j.hari > hari || (j.hari === hari && j.jamMulai >= jam)) ?? jadwal[0];

@@ -40,7 +40,7 @@ export default async function MuridPage({ searchParams }: { searchParams: SP }) 
         <ol className="space-y-1 text-sm font-semibold">
           <li><b>1.</b> Unduh template, isi lembar <b>Murid</b> (satu baris satu anak).</li>
           <li><b>2.</b> Simpan sebagai .xlsx, lalu pilih file di bawah dan ketuk Impor.</li>
-          <li><b>3.</b> Setiap anak otomatis bisa dipakai masuk oleh orang tuanya (PIN awal 123456). Sesi, level, dan guru yang belum ada dibuat otomatis.</li>
+          <li><b>3.</b> Setiap anak otomatis bisa dipakai masuk oleh orang tuanya, tanpa PIN. Sesi, level, dan guru yang belum ada dibuat otomatis.</li>
         </ol>
         <details className="rounded-2xl bg-bg p-3">
           <summary className="cursor-pointer text-sm font-black text-primary">Penjelasan tiap kolom</summary>
@@ -65,7 +65,7 @@ export default async function MuridPage({ searchParams }: { searchParams: SP }) 
           <div><label className="label" htmlFor="kelasId">Sesi</label>
             <select id="kelasId" name="kelasId" className="input"><option value="0">Belum ada sesi</option>{kelas.map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}</select></div>
           <Kirim className="btn w-full">Tambah murid</Kirim>
-          <p className="text-sm font-semibold text-muted">Orang tua langsung bisa masuk: pilih sesi, pilih nama anak, PIN 123456.</p>
+          <p className="text-sm font-semibold text-muted">Orang tua langsung bisa masuk: pilih sesi, pilih nama anak, tanpa PIN.</p>
         </form>
       </details>
 

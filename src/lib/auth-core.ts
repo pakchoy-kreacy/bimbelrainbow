@@ -112,7 +112,15 @@ const samaPersis = (kolom: AnyPgColumn, nama: string) => sql`lower(${kolom}) = $
 const samaRapi = (kolom: AnyPgColumn, nama: string) =>
   sql`lower(regexp_replace(regexp_replace(trim(${kolom}), '[[:space:]]+', ' ', 'g'), '[.,;[:space:]]+$', '')) = ${normalNama(nama).toLowerCase()}`;
 
-/** Login orang tua: nama anak (tanpa beda huruf besar/kecil) + PIN. */
+/** Masuk orang tua tanpa PIN (permintaan pemilik): cukup memilih anak. Hanya untuk akun ortu; guru & admin tetap ber-PIN. */
+export async function masukOrtu(db: DB, muridId: number): Promise<SessionUser> {
+  const [r] = await db.select({ u: users }).from(murid).innerJoin(users, eq(users.id, murid.ortuId))
+    .where(and(eq(murid.id, muridId), eq(murid.aktif, true), eq(users.role, "ortu"), eq(users.aktif, true)));
+  if (!r) throw new AuthError("Nama anak tidak ditemukan. Hubungi admin bimbel.");
+  return { id: r.u.id, role: r.u.role, cabangId: r.u.cabangId, nama: r.u.nama, sesiVersi: r.u.sesiVersi };
+}
+
+/** Login orang tua dengan PIN, tidak dipakai di halaman masuk sejak PIN orang tua dihapus: nama anak (tanpa beda huruf besar/kecil) + PIN. */
 export async function loginOrtu(db: DB, namaAnak: string, pin: string): Promise<SessionUser> {
   if (!normalNama(namaAnak) || !pin) throw new AuthError("Isi nama anak dan PIN.");
   const cari = (syarat: SQL) => db.select().from(users).where(and(eq(users.role, "ortu"), inArray(users.id,

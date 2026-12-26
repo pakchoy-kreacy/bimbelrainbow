@@ -69,18 +69,20 @@ export default async function Login({ searchParams }: { searchParams: SP }) {
             ) : (
               <p className="rounded-2xl bg-sun-soft p-4 font-bold">Data murid belum diisi. Hubungi admin bimbel.</p>
             )}
-            <div>
-              <label className="label" htmlFor="pin">PIN</label>
-              <PinInput id="pin" name="pin" pattern="\d{5,12}" maks={12} />
-            </div>
+            {staf && (
+              <div>
+                <label className="label" htmlFor="pin">PIN</label>
+                <PinInput id="pin" name="pin" pattern="\d{5,12}" maks={12} />
+              </div>
+            )}
             <Kirim className="btn w-full text-lg">Masuk</Kirim>
             <p className="text-center text-sm font-bold text-muted">
-              Pertama kali? PIN awal <b className="text-ink">123456</b>. Cukup masuk sekali, HP akan mengingat Anda.
+              {staf && <>Pertama kali? PIN awal <b className="text-ink">123456</b>. </>}Cukup masuk sekali, HP akan mengingat Anda.
             </p>
             {waAdmin ? (
-              <a href={waAdmin} target="_blank" rel="noopener noreferrer" className="block text-center text-sm font-black text-primary underline">Lupa PIN? Chat admin lewat WhatsApp</a>
+              <a href={waAdmin} target="_blank" rel="noopener noreferrer" className="block text-center text-sm font-black text-primary underline">{staf ? "Lupa PIN?" : "Ada kendala?"} Chat admin lewat WhatsApp</a>
             ) : (
-              <p className="text-center text-sm font-bold text-muted">Lupa PIN? Hubungi admin bimbel untuk reset.</p>
+              <p className="text-center text-sm font-bold text-muted">{staf ? "Lupa PIN? Hubungi admin bimbel untuk reset." : "Ada kendala? Hubungi admin bimbel."}</p>
             )}
           </form>
         </div>

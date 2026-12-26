@@ -4,7 +4,7 @@ import { createDb, type DB } from "@/db";
 import { migrateDb } from "@/db/migrate";
 import { seed, DEMO_PIN } from "@/db/seed";
 import { absensi, cabang, murid, pengajuanIzin, users } from "@/db/schema";
-import { aturPinCadangan, gantiPinSendiri, idAnakDariNama, loginOrtu, loginStaf, type SessionUser } from "./auth-core";
+import { aturPinCadangan, gantiPinSendiri, idAnakDariNama, loginOrtu, loginStaf, masukOrtu, type SessionUser } from "./auth-core";
 import { bacaExcel, templateExcel } from "./excel";
 import writeXlsxFile from "write-excel-file/node";
 import * as d from "./data";
@@ -341,7 +341,7 @@ describe("admin: impor Excel", () => {
     const ortuSari = await loginOrtu(db, "sari", "123456");
     expect((await d.listMurid(db, ortuSari)).map((m) => m.nama)).toEqual(["Sari"]);
     const daftar = await d.daftarMasukAnak(db);
-    expect(daftar.find((x) => x.kelas === "Kelas Ceria")?.anak).toEqual(["Sari"]);
+    expect(daftar.find((x) => x.kelas === "Kelas Ceria")?.anak.map((a) => a.nama)).toEqual(["Sari"]);
   });
 
   it("guru menambah/impor murid hanya ke kelasnya sendiri", async () => {
@@ -480,6 +480,20 @@ describe("sesi panjang & reset PIN", () => {
   });
 });
 
+describe("orang tua masuk tanpa PIN", () => {
+  it("cukup id anak aktif; hanya pernah menghasilkan akun ortu; arsip dan id ngawur ditolak", async () => {
+    const m = await d.tambahAnak(db, sess(s.admin), { nama: "Tanpa Pin", kelasId: s.kelas[0].id });
+    const [a] = await db.select().from(murid).where(eq(murid.nama, "Tanpa Pin"));
+    expect(m).toBeDefined();
+    const u = await masukOrtu(db, a.id);
+    expect(u).toMatchObject({ role: "ortu", id: a.ortuId });
+    expect(u.wajibGantiPin).toBeFalsy();
+    await expect(masukOrtu(db, 999999)).rejects.toThrow(/tidak ditemukan/);
+    await db.update(murid).set({ aktif: false }).where(eq(murid.id, a.id));
+    await expect(masukOrtu(db, a.id)).rejects.toThrow(/tidak ditemukan/);
+  });
+});
+
 describe("biodata anak", () => {
   it("orang tua mengisi biodata anaknya sendiri; admin melihat & merekap; guru dan ortu lain tidak bisa", async () => {
     const ortu = sess(s.ortus[0]);
@@ -488,10 +502,13 @@ describe("biodata anak", () => {
     await expect(d.simpanBiodata(db, ortu, anak.id, { ...isi, jenisKelamin: "X" })).rejects.toThrow(d.RuleError);
     await expect(d.simpanBiodata(db, ortu, anak.id, { ...isi, tglLahir: "2099-01-01" })).rejects.toThrow(d.RuleError);
     await d.simpanBiodata(db, ortu, anak.id, isi);
-    const b = (await d.getBiodata(db, ortu, anak.id)).biodata!;
+    // Tanpa PIN: orang tua hanya tahu sudah terisi, isinya tidak dikirim, dan tidak bisa menimpa.
+    expect(await d.getBiodata(db, ortu, anak.id)).toMatchObject({ terisi: true, biodata: null });
+    await expect(d.simpanBiodata(db, ortu, anak.id, isi)).rejects.toThrow(/sudah terisi/);
+    const b = (await d.getBiodata(db, sess(s.admin), anak.id)).biodata!;
     expect(b.namaLengkap).toBe("Aisyah Putri Ramadhani");
     expect(b.hpIbu).toBe("081200001111");
-    await d.simpanBiodata(db, ortu, anak.id, { ...isi, tempatLahir: "Jakarta" }); // ubah, bukan dobel
+    await d.simpanBiodata(db, sess(s.admin), anak.id, { ...isi, tempatLahir: "Jakarta" }); // ubah, bukan dobel
     expect((await d.getBiodata(db, sess(s.admin), anak.id)).biodata?.tempatLahir).toBe("Jakarta");
     await expect(d.getBiodata(db, sess(s.ortus[1]), anak.id)).rejects.toThrow(d.AccessError);
     await expect(d.getBiodata(db, sess(s.tutors[0]), anak.id)).rejects.toThrow(d.AccessError);

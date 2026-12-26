@@ -44,8 +44,8 @@ export const getUser = cache(async (): Promise<SessionUser | null> => {
     if ((payload.sv ?? 0) !== u.sesiVersi) return null; // PIN sudah direset/diganti: sesi lama tidak berlaku
     const intip = payload.intip === true;
     const pemilik = payload.pemilik === true;
-    // Mode cek dan PIN pemilik tidak memaksa ganti PIN milik pemilik akun.
-    return { id: u.id, role: u.role, cabangId: u.cabangId, nama: u.nama, wajibGantiPin: intip || pemilik ? false : u.wajibGantiPin, intip, pemilik, sesiVersi: u.sesiVersi };
+    // Orang tua masuk tanpa PIN. Mode cek dan PIN pemilik tidak memaksa ganti PIN milik pemilik akun.
+    return { id: u.id, role: u.role, cabangId: u.cabangId, nama: u.nama, wajibGantiPin: intip || pemilik || u.role === "ortu" ? false : u.wajibGantiPin, intip, pemilik, sesiVersi: u.sesiVersi };
   } catch {
     return null;
   }

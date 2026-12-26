@@ -8,6 +8,7 @@ import { RegisterSW } from "@/components/register-sw";
 import { InstallBanner } from "@/components/install-banner";
 
 export const metadata: Metadata = {
+  robots: { index: false, follow: false }, // halaman masuk memuat nama anak, jangan masuk Google
   title: "Rainbow Kids",
   description: "Pantau perkembangan belajar anak di Bimba Rainbow Kids.",
   applicationName: "Rainbow Kids",

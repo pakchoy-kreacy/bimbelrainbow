@@ -2,7 +2,7 @@
 import { useState } from "react";
 
 /** Masuk orang tua tanpa mengetik: pilih kelas, lalu pilih nama anak. */
-export function PilihAnak({ data }: { data: { kelas: string; anak: string[] }[] }) {
+export function PilihAnak({ data }: { data: { kelas: string; anak: { id: number; nama: string }[] }[] }) {
   const [kelas, setKelas] = useState(data.length === 1 ? data[0].kelas : "");
   const anak = data.find((d) => d.kelas === kelas)?.anak ?? [];
   return (
@@ -16,9 +16,9 @@ export function PilihAnak({ data }: { data: { kelas: string; anak: string[] }[] 
       </div>
       <div>
         <label className="label" htmlFor="nama">Nama anak</label>
-        <select key={kelas} id="nama" name="nama" defaultValue="" className="input" required disabled={!kelas}>
+        <select key={kelas} id="nama" name="anak" defaultValue="" className="input" required disabled={!kelas}>
           <option value="" disabled>{kelas ? "Pilih nama anak" : "Pilih sesi dulu"}</option>
-          {anak.map((a) => <option key={a} value={a}>{a}</option>)}
+          {anak.map((a) => <option key={a.id} value={a.id}>{a.nama}</option>)}
         </select>
       </div>
     </>

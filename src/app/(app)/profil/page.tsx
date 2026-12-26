@@ -87,7 +87,7 @@ export default async function Profil() {
       )}
       <InstallButton />
       {!u.intip && <AktifkanNotif kunciPublik={vapidPublik()} />}
-      {!u.intip && <Link href="/ganti-pin" className="btn btn-soft w-full">Ganti PIN saya</Link>}
+      {!u.intip && u.role !== "ortu" && <Link href="/ganti-pin" className="btn btn-soft w-full">Ganti PIN saya</Link>}
       <form action={keluarAction}><Kirim className="btn btn-warn w-full">Keluar</Kirim></form>
     </>
   );

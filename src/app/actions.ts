@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db";
-import { AuthError, gantiPinSendiri, idAnakDariNama, loginOrtu, loginStaf, type SessionUser } from "@/lib/auth-core";
+import { AuthError, gantiPinSendiri, loginStaf, masukOrtu, type SessionUser } from "@/lib/auth-core";
 import { bacaExcel } from "@/lib/excel";
 import * as d from "@/lib/data";
 import { endSession, homeFor, ingatAnak, requireUser, startSession } from "@/lib/session";
@@ -45,21 +45,18 @@ export async function loginAction(f: FormData) {
   try {
     user = peran === "staf"
       ? await loginStaf(getDb(), str(f, "nama"), str(f, "pin"))
-      : await loginOrtu(getDb(), str(f, "nama"), str(f, "pin"));
+      : await masukOrtu(getDb(), num(f, "anak"));
   } catch (e) {
     if (e instanceof AuthError) balik(back, "err", e.message);
     throw e;
   }
   await startSession(user);
-  if (user.role === "ortu") {
-    const anakId = await idAnakDariNama(getDb(), user.id, str(f, "nama"));
-    if (anakId) await ingatAnak(anakId);
-  }
+  if (user.role === "ortu") await ingatAnak(num(f, "anak"));
   redirect(user.wajibGantiPin ? "/ganti-pin" : homeFor(user.role));
 }
 
 export async function gantiPinAction(f: FormData) {
-  const u = await requireUser();
+  const u = await requireUser("tutor", "admin");
   if (u.intip) balik(homeFor(u.role), "err", "Mode cek tidak bisa mengganti PIN.");
   if (str(f, "pinBaru") !== str(f, "pinBaru2")) balik("/ganti-pin", "err", "PIN baru dan ulangi PIN tidak sama.");
   try {
@@ -219,7 +216,7 @@ export async function buatMuridAction(f: FormData) {
     const k = num(f, "kelasId");
     const nama = str(f, "nama");
     await d.tambahAnak(db, u, { nama, tglLahir: str(f, "tglLahir") || null, kelasId: k > 0 ? k : null, hp: str(f, "hp") || null });
-    return `${nama} ditambahkan. Orang tua masuk dengan nama "${nama}" dan PIN 123456.`;
+    return `${nama} ditambahkan. Orang tua masuk dengan memilih nama "${nama}".`;
   });
 }
 
@@ -246,7 +243,7 @@ export async function imporAction(f: FormData) {
     if (!hasil.rows.length) throw new d.RuleError("File tidak berisi data.");
     const r = await d.imporBaris(db, u, hasil.rows);
     const b = r.dibuat;
-    const ringkas = `${b.murid} murid ditambahkan${b.kelas ? `, ${b.kelas} kelas baru` : ""}${b.tutor ? `, ${b.tutor} guru baru` : ""}${b.level ? `, ${b.level} level baru` : ""}. PIN awal semua anak 123456.`;
+    const ringkas = `${b.murid} murid ditambahkan${b.kelas ? `, ${b.kelas} kelas baru` : ""}${b.tutor ? `, ${b.tutor} guru baru` : ""}${b.level ? `, ${b.level} level baru` : ""}.`;
     return `Impor selesai: ${ringkas}${r.galat.length ? ` Dilewati: ${r.galat.join(" ")}` : ""}`;
   });
 }

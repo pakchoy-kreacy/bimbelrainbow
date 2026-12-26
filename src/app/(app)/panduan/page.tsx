@@ -14,9 +14,9 @@ const ADMIN: Bagian[] = [
   ]},
   { judul: "Membagikan ke orang tua", langkah: [
     "Kirim alamat aplikasi lewat grup WhatsApp kelas.",
-    "Cara masuk orang tua: tab Orang tua, pilih sesi, pilih nama anak, PIN 123456.",
-    "Saat pertama masuk, orang tua wajib membuat PIN sendiri.",
-    "Orang tua lupa PIN: Akun & PIN, cari nama anak, ketuk Lupa PIN, lalu Reset ke 123456.",
+    "Cara masuk orang tua: tab Orang tua, pilih sesi, pilih nama anak, lalu Masuk. Tidak perlu PIN.",
+    "Biodata cukup diisi sekali oleh orang tua. Perubahan setelah itu lewat admin di menu Murid.",
+    "Guru lupa PIN: Akun & PIN, ketuk pensil di nama guru, lalu Lupa PIN: reset ke 123456.",
   ]},
   { judul: "Rutin setiap bulan", langkah: [
     "Awal bulan: buat tagihan SPP di menu SPP.",

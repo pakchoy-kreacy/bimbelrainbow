@@ -12,7 +12,7 @@ import { Ikon3D, type NamaIkon3D } from "@/components/ikon3d";
 type SP = Promise<{ err?: string; msg?: string; q?: string; peran?: string }>;
 
 const PERAN: Record<"ortu" | "tutor" | "admin", { nama: string; ikon: NamaIkon3D; bisa: string; masuk: string }> = {
-  ortu: { nama: "Akun anak", ikon: "anak", bisa: "Dipakai orang tua: melihat perkembangan, jadwal, pengumuman; ajukan izin; bayar SPP.", masuk: "Orang tua masuk dengan memilih sesi dan nama anak." },
+  ortu: { nama: "Akun anak", ikon: "anak", bisa: "Dipakai orang tua: melihat perkembangan, jadwal, pengumuman; ajukan izin; bayar SPP.", masuk: "Orang tua masuk dengan memilih sesi dan nama anak, tanpa PIN. Ganti nama atau hapus anak lewat menu Murid." },
   tutor: { nama: "Guru", ikon: "pensil", bisa: "Mengajar, lalu merekap perkembangan belajar (nilai, modul, catatan) dan kehadiran di kelasnya; setujui izin.", masuk: "Masuk dengan namanya." },
   admin: { nama: "Admin", ikon: "kunci", bisa: "Merekap administrasi (murid, SPP, akun, pengaturan) dan bisa mengakses semua menu, termasuk sesi semua guru.", masuk: "Masuk dengan namanya." },
 };
@@ -75,7 +75,7 @@ export default async function Akun({ searchParams }: { searchParams: SP }) {
           {akun.map((a) => (
             <li key={a.id} className="relative">
               <div className="absolute right-3 top-3 z-10 flex gap-1.5">
-                <TombolUbah target={`${a.role === "ortu" ? "pin" : "ubah"}-${a.id}`} label={`Ubah ${a.nama}`} />
+                {a.role !== "ortu" && <TombolUbah target={`ubah-${a.id}`} label={`Ubah ${a.nama}`} />}
                 {a.role !== "ortu" && a.aktif && a.id !== u.id && (
                   <form action={aktifAkunAction}><input type="hidden" name="id" value={a.id} />
                     <Kirim name="aksi" value="nonaktif" title="Hapus" aria-label={`Hapus akun ${a.nama}`} className="grid h-11 w-11 place-items-center rounded-2xl bg-[#ffe1e1] text-[#b42318] active:scale-90"
@@ -85,15 +85,15 @@ export default async function Akun({ searchParams }: { searchParams: SP }) {
               <details>
                 <summary className="flex cursor-pointer items-center gap-3 px-4 py-3.5 after:hidden">
                   <Ikon3D n={PERAN[a.role].ikon} size={34} />
-                  <span className={`min-w-0 flex-1 ${a.role === "ortu" ? "pr-12" : "pr-24"}`}>
+                  <span className={`min-w-0 flex-1 ${a.role === "ortu" ? "" : "pr-24"}`}>
                     <span className="block truncate font-black">{a.role === "ortu" && a.anak ? a.anak : a.nama}</span>
                     <span className="block truncate text-xs font-bold text-muted">{PERAN[a.role].nama}{a.aktif ? "" : " · nonaktif"}{a.hp ? ` · ${a.hp}` : ""}</span>
-                  <span className={`flex items-center gap-1.5 text-xs font-bold ${a.pinBawaan ? "text-[#8a5a00]" : "text-mint"}`}>
+                  {a.role !== "ortu" && <span className={`flex items-center gap-1.5 text-xs font-bold ${a.pinBawaan ? "text-[#8a5a00]" : "text-mint"}`}>
                     <span className={`h-2 w-2 rounded-full ${a.pinBawaan ? "bg-sun-dark" : "bg-mint"}`} />{a.pinBawaan ? "PIN awal" : "PIN pribadi"}
-                  </span>
+                  </span>}
                   </span>
                 </summary>
-                <form id={`pin-${a.id}`} action={aturPinAction} className="space-y-2 bg-bg px-4 pb-4 pt-1">
+                {a.role === "ortu" ? <p className="bg-bg px-4 pb-4 pt-1 text-sm font-semibold text-muted">{PERAN.ortu.masuk}</p> : <form id={`pin-${a.id}`} action={aturPinAction} className="space-y-2 bg-bg px-4 pb-4 pt-1">
                   <input type="hidden" name="id" value={a.id} />
                   <p className="text-sm font-semibold text-muted">{PERAN[a.role].masuk}</p>
                   <Kirim name="aksi" value="reset" className="btn btn-sun w-full">Lupa PIN: reset ke 123456</Kirim>
@@ -101,7 +101,7 @@ export default async function Akun({ searchParams }: { searchParams: SP }) {
                     <input name="pin" inputMode="numeric" pattern="\d{6}" maxLength={6} placeholder="atau PIN baru 6 angka" aria-label={`PIN baru ${a.nama}`} className="input min-w-0 flex-1" />
                     <Kirim className="btn btn-soft !px-4">Simpan</Kirim>
                   </div>
-                </form>
+                </form>}
                 {a.role !== "ortu" && (
                   <form id={`ubah-${a.id}`} action={ubahNamaAkunAction} className="space-y-2 border-t-2 border-dashed border-line bg-bg p-4">
                     <input type="hidden" name="id" value={a.id} />
