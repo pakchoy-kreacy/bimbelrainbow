@@ -169,5 +169,5 @@ export async function idAnakDariNama(db: DB, ortuId: number, namaAnak: string) {
 /** Nomor WhatsApp admin untuk tombol "Lupa PIN" di halaman masuk (nomor kantor bimbel, bukan data anak). */
 export async function waAdminPublik(db: DB) {
   const [c] = await db.select({ wa: cabang.whatsapp }).from(cabang).limit(1);
-  return c?.wa ? `https://wa.me/${normalisasiHp(c.wa).replace(/^0/, "62")}?text=${encodeURIComponent("Halo admin Rainbow Kids, saya lupa PIN aplikasi. Nama anak saya: ")}` : null;
+  return c?.wa ? `https://wa.me/${normalisasiHp(c.wa).replace(/^0/, "62")}?text=${encodeURIComponent("Halo admin Rainbow Kids, saya butuh bantuan soal aplikasi. Nama saya / anak saya: ")}` : null;
 }

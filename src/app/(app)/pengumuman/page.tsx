@@ -15,7 +15,8 @@ export default async function Pengumuman({ searchParams }: { searchParams: SP })
     <>
       <Title back={u.role === "ortu" ? "/beranda" : undefined} ikon="toa">Pengumuman</Title>
       <Flash err={sp.err} msg={sp.msg} />
-      {u.role !== "ortu" && (
+      {u.role === "tutor" && kelas.length === 0 && <p className="card p-4 font-semibold text-muted">Anda belum punya sesi. Minta admin memasangkan sesi dulu untuk mengirim pengumuman.</p>}
+      {(u.role === "admin" || kelas.length > 0) && (
         <details className="card p-5" open={daftar.length === 0}>
           <summary className="cursor-pointer text-lg font-black">Buat pengumuman</summary>
         <form action={pengumumanAction} className="mt-4 space-y-3">

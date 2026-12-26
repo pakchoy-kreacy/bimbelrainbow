@@ -2,7 +2,7 @@ import { ajukanIzinAction, batalIzinAction } from "@/app/actions";
 import { InputTanggal } from "@/components/input-tanggal";
 import { Kirim } from "@/components/kirim";
 import { getDb } from "@/db";
-import { hariIni, listIzin, listKelas, listMurid, jadwalMurid } from "@/lib/data";
+import { hariIni, listIzin, listMurid, sesiMurid } from "@/lib/data";
 import { pilihAnak, requireUser } from "@/lib/session";
 import { Kosong, Flash, Pilih, Title, tglIndo, type SP } from "@/components/ui";
 
@@ -15,15 +15,15 @@ export default async function Izin({ searchParams }: { searchParams: SP }) {
   const db = getDb();
   const anak = await listMurid(db, u);
   const aktif = await pilihAnak(anak, sp.anak);
-  const kelasIds = new Set((aktif ? await jadwalMurid(db, u, aktif.id) : []).map((j) => j.kelas));
-  const kelas = (await listKelas(db, u)).filter((k) => kelasIds.has(k.nama));
+  const kelas = aktif ? await sesiMurid(db, u, aktif.id) : [];
   const riwayat = (await listIzin(db, u)).filter((r) => r.muridId === aktif?.id);
   return (
     <>
       <Title back="/beranda" ikon="sakit">Izin / sakit</Title>
       <Flash err={sp.err} msg={sp.msg} />
       <Pilih anak={anak} aktif={aktif?.id ?? 0} base="/izin" />
-      {aktif && (
+      {aktif && kelas.length === 0 && <Kosong ikon="sekolah" judul="Belum masuk sesi">Hubungi admin bimbel agar {aktif.nama} dimasukkan ke sesi.</Kosong>}
+      {aktif && kelas.length > 0 && (
         <form action={ajukanIzinAction} className="card space-y-3 p-5">
           <input type="hidden" name="muridId" value={aktif.id} />
           <p className="font-bold">Pengajuan untuk {aktif.nama}</p>

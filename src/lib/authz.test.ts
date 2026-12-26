@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { createDb, type DB } from "@/db";
 import { migrateDb } from "@/db/migrate";
 import { seed, DEMO_PIN } from "@/db/seed";
-import { absensi, cabang, murid, pengajuanIzin, users } from "@/db/schema";
+import { absensi, cabang, kelas, murid, pengajuanIzin, users } from "@/db/schema";
 import { aturPinCadangan, gantiPinSendiri, idAnakDariNama, loginOrtu, loginStaf, masukOrtu, type SessionUser } from "./auth-core";
 import { bacaExcel, templateExcel } from "./excel";
 import writeXlsxFile from "write-excel-file/node";
@@ -477,6 +477,22 @@ describe("sesi panjang & reset PIN", () => {
     const baru = await gantiPinSendiri(db, awal.id, "123456", "135790");
     expect(baru).toBe((setelahReset.sesiVersi ?? 0) + 1);
     expect((await loginOrtu(db, "Gita", "135790")).sesiVersi).toBe(baru);
+  });
+});
+
+describe("sesi tanpa jadwal", () => {
+  it("tetap bisa dipilih untuk izin; admin yang memegang sesi bisa langsung memutuskan", async () => {
+    const admin = sess(s.admin);
+    const [k] = await db.insert(kelas).values({ cabangId: admin.cabangId, nama: "Sesi Tanpa Jadwal", tutorId: admin.id }).returning();
+    await d.tambahAnak(db, admin, { nama: "Eijitest", kelasId: k.id });
+    const [a] = await db.select().from(murid).where(eq(murid.nama, "Eijitest"));
+    const ortu = await masukOrtu(db, a.id);
+    expect(await d.jadwalMurid(db, ortu, a.id)).toHaveLength(0);
+    expect(await d.sesiMurid(db, ortu, a.id)).toMatchObject([{ id: k.id, adaJadwal: false }]);
+    await expect(d.sesiMurid(db, sess(s.ortus[0]), a.id)).rejects.toThrow(d.AccessError);
+    const id = await d.ajukanIzin(db, ortu, { muridId: a.id, kelasId: k.id, tanggal: d.hariIni(), jenis: "izin", alasan: "Mudik" });
+    await d.putuskanIzin(db, admin, id, true);
+    expect((await d.listIzin(db, ortu)).find((x) => x.id === id)?.status).toBe("disetujui");
   });
 });
 

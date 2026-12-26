@@ -143,7 +143,8 @@ export default async function MuridPage({ searchParams }: { searchParams: SP }) 
                       <input type="hidden" name="id" value={m.id} />
                       <label className="label text-sm" htmlFor={`gabung-${m.id}`}>Nama dobel? Gabungkan ke</label>
                       <div className="flex gap-2">
-                        <select id={`gabung-${m.id}`} name="keId" className="input min-w-0 flex-1" defaultValue={kunciNama(m.nama) && murid.find((x) => x.id !== m.id && kunciNama(x.nama) === kunciNama(m.nama))?.id}>
+                        <select id={`gabung-${m.id}`} name="keId" required className="input min-w-0 flex-1" defaultValue={(kunciNama(m.nama) && murid.find((x) => x.id !== m.id && kunciNama(x.nama) === kunciNama(m.nama))?.id) || ""}>
+                          <option value="" disabled>Pilih murid</option>
                           {murid.filter((x) => x.id !== m.id).map((x) => <option key={x.id} value={x.id}>{x.nama}</option>)}
                         </select>
                         <Kirim konfirmasi={`Gabungkan "${m.nama}" ke murid yang dipilih? Nama "${m.nama}" akan hilang.`} className="btn btn-sun !px-4">Gabungkan</Kirim>

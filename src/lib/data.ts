@@ -175,6 +175,16 @@ export async function jadwalMurid(db: DB, u: SessionUser, muridId: number) {
     .where(eq(kelasMurid.muridId, muridId)).orderBy(asc(jadwal.hari), asc(jadwal.jamMulai));
 }
 
+/** Semua sesi seorang anak, termasuk yang jadwalnya belum diisi admin. */
+export async function sesiMurid(db: DB, u: SessionUser, muridId: number) {
+  await getMurid(db, u, muridId);
+  return db.select({
+    id: kelas.id, nama: kelas.nama, tutor: users.nama,
+    adaJadwal: sql<boolean>`exists (select 1 from ${jadwal} where ${jadwal.kelasId} = ${kelas.id})`,
+  }).from(kelasMurid).innerJoin(kelas, eq(kelas.id, kelasMurid.kelasId)).innerJoin(users, eq(users.id, kelas.tutorId))
+    .where(eq(kelasMurid.muridId, muridId)).orderBy(asc(kelas.nama));
+}
+
 export async function whatsappTutorUntukMurid(db: DB, u: SessionUser, muridId: number) {
   const m = await getMurid(db, u, muridId);
   const rows = await db.select({ nama: users.nama, wa: users.whatsapp, hp: users.hp }).from(kelasMurid)
@@ -258,7 +268,7 @@ export async function ajukanIzin(
     .where(and(eq(kelasMurid.kelasId, p.kelasId), eq(kelasMurid.muridId, m.id)));
   if (!anggota) throw new RuleError("Anak tidak terdaftar di sesi tersebut.");
   if (!p.alasan.trim()) throw new RuleError("Alasan wajib diisi.");
-  if (p.tanggal < geser(hariIni(), -3)) throw new RuleError("Pengajuan maksimal 3 hari setelah kelas.");
+  if (p.tanggal < geser(hariIni(), -3)) throw new RuleError("Pengajuan maksimal 3 hari setelah tanggal les.");
   const [dup] = await db.select().from(pengajuanIzin).where(and(
     eq(pengajuanIzin.muridId, m.id), eq(pengajuanIzin.kelasId, p.kelasId), eq(pengajuanIzin.tanggal, p.tanggal),
     inArray(pengajuanIzin.status, ["menunggu", "disetujui"])));
@@ -276,7 +286,7 @@ export async function listIzin(db: DB, u: SessionUser, status?: "menunggu" | "di
     db.select({ id: murid.id }).from(murid).where(muridScope(db, u)))];
   if (status) cond.push(eq(pengajuanIzin.status, status));
   return db.select({
-    id: pengajuanIzin.id, muridId: pengajuanIzin.muridId, murid: murid.nama, kelas: kelas.nama,
+    id: pengajuanIzin.id, tutorId: kelas.tutorId, muridId: pengajuanIzin.muridId, murid: murid.nama, kelas: kelas.nama,
     tanggal: pengajuanIzin.tanggal, jenis: pengajuanIzin.jenis, alasan: pengajuanIzin.alasan,
     status: pengajuanIzin.status, createdAt: pengajuanIzin.createdAt,
   }).from(pengajuanIzin)
@@ -284,6 +294,10 @@ export async function listIzin(db: DB, u: SessionUser, status?: "menunggu" | "di
     .innerJoin(kelas, eq(kelas.id, pengajuanIzin.kelasId))
     .where(and(...cond)).orderBy(desc(pengajuanIzin.createdAt));
 }
+
+/** Admin boleh memutuskan bila sesinya ia pegang sendiri, atau gurunya belum merespons 24 jam. */
+export const adminBolehPutuskan = (u: SessionUser, tutorId: number, dibuat: Date) =>
+  tutorId === u.id || Date.now() - dibuat.getTime() >= 24 * 3600_000;
 
 /** Tutor kelas memutuskan; admin hanya bila tutor belum merespons dalam 24 jam. */
 export async function putuskanIzin(db: DB, u: SessionUser, id: number, setuju: boolean) {
@@ -294,8 +308,9 @@ export async function putuskanIzin(db: DB, u: SessionUser, id: number, setuju: b
   if (p.status !== "menunggu") throw new RuleError("Pengajuan sudah diputuskan.");
   if (u.role === "tutor") {
     await kelasKelolaan(db, u, p.kelasId);
-  } else if (Date.now() - p.createdAt.getTime() < 24 * 3600_000) {
-    throw new RuleError("Admin bisa memutuskan setelah 24 jam tanpa respons tutor.");
+  } else {
+    const k = await kelasKelolaan(db, u, p.kelasId);
+    if (!adminBolehPutuskan(u, k.tutorId, p.createdAt)) throw new RuleError("Admin bisa memutuskan setelah 24 jam tanpa respons guru.");
   }
   await db.update(pengajuanIzin).set({
     status: setuju ? "disetujui" : "ditolak", diputuskanOleh: u.id, diputuskanAt: new Date(), updatedAt: new Date(),

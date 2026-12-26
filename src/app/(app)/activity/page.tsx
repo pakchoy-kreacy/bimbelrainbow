@@ -28,7 +28,8 @@ export default async function Activity({ searchParams }: { searchParams: SP }) {
       <Title back={u.role === "ortu" ? "/beranda" : "/profil"} ikon="palet">Activity Time</Title>
       <Flash err={sp.err} msg={sp.msg} />
 
-      {staf && (
+      {u.role === "tutor" && kelas.length === 0 && <p className="card p-4 font-semibold text-muted">Anda belum punya sesi. Minta admin memasangkan sesi dulu untuk menambah kegiatan.</p>}
+      {staf && (u.role === "admin" || kelas.length > 0) && (
         <details className="card p-5">
           <summary className="cursor-pointer text-lg font-black">Tambah kegiatan</summary>
           <form action={buatKegiatanAction} className="mt-4 space-y-3">
@@ -75,7 +76,7 @@ export default async function Activity({ searchParams }: { searchParams: SP }) {
               </div>
               {k.deskripsi && <p className="whitespace-pre-line font-semibold">{k.deskripsi}</p>}
               <div className="flex flex-wrap items-center gap-2">
-                <Link href={`/galeri?kegiatan=${k.id}`} className="btn btn-sm btn-soft">{k.jumlahFoto ? `Lihat ${k.jumlahFoto} foto` : staf ? "Tambah foto" : "Belum ada foto"}</Link>
+                {k.jumlahFoto || staf ? <Link href={`/galeri?kegiatan=${k.id}`} className="btn btn-sm btn-soft">{k.jumlahFoto ? `Lihat ${k.jumlahFoto} foto` : "Tambah foto"}</Link> : <span className="text-sm font-semibold text-muted">Belum ada foto</span>}
               </div>
               {staf && (u.role === "admin" || k.pembuatId === u.id) && (
                 <details>
