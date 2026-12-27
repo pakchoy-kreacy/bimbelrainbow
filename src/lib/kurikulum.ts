@@ -49,4 +49,3 @@ export const KURIKULUM_BIMBA: LevelKurikulum[] = [
   },
 ];
 
-export const MAPEL_UTAMA = ["Baca", "Tulis", "Hitung"] as const;

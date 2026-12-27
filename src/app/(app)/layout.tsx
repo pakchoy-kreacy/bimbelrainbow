@@ -1,5 +1,7 @@
+import { Suspense } from "react";
 import Image from "next/image";
 import { redirect } from "next/navigation";
+import type { SessionUser } from "@/lib/auth-core";
 import { requireUser } from "@/lib/session";
 import { BottomNav, type NavItem } from "@/components/bottom-nav";
 import { SkyDecor } from "@/components/sky-decor";
@@ -33,10 +35,28 @@ const NAV: Record<string, NavItem[]> = {
 
 const PERAN = { ortu: "Orang tua", tutor: "Guru", admin: "Admin" } as const;
 
+function Lonceng({ jumlah }: { jumlah: number }) {
+  return (
+    <Link href="/notifikasi" aria-label={jumlah ? `Notifikasi, ${jumlah} baru` : "Notifikasi"}
+      className="relative grid h-12 w-12 place-items-center rounded-2xl bg-white/20 transition-transform active:scale-90">
+      <Ikon3D n="bel" size={30} />
+      {jumlah > 0 && (
+        <span className="absolute -right-1 -top-1 grid h-6 min-w-6 place-items-center rounded-full border-2 border-sky-2 bg-pink px-1 text-xs font-black text-white">
+          {jumlah > 99 ? "99+" : jumlah}
+        </span>
+      )}
+    </Link>
+  );
+}
+
+/** Angka lonceng menyusul, supaya halaman tidak menunggu hitungannya. */
+async function LoncengHidup({ u }: { u: SessionUser }) {
+  return <Lonceng jumlah={(await notifikasi(getDb(), u)).filter((n) => n.baru).length} />;
+}
+
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const u = await requireUser();
   if (u.wajibGantiPin) redirect("/ganti-pin");
-  const jumlahNotif = (await notifikasi(getDb(), u)).filter((n) => n.baru).length;
   return (
     <div className="mx-auto min-h-dvh max-w-xl pb-32">
       {u.intip && (
@@ -59,15 +79,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <div className="text-lg font-black">Rainbow Kids</div>
             <div className="text-sm font-bold text-white/85">{PERAN[u.role]} · {u.nama}</div>
           </div>
-          <Link href="/notifikasi" aria-label={jumlahNotif ? `Notifikasi, ${jumlahNotif} baru` : "Notifikasi"}
-            className="relative grid h-12 w-12 place-items-center rounded-2xl bg-white/20 transition-transform active:scale-90">
-            <Ikon3D n="bel" size={30} />
-            {jumlahNotif > 0 && (
-              <span className="absolute -right-1 -top-1 grid h-6 min-w-6 place-items-center rounded-full border-2 border-sky-2 bg-pink px-1 text-xs font-black text-white">
-                {jumlahNotif > 99 ? "99+" : jumlahNotif}
-              </span>
-            )}
-          </Link>
+          <Suspense fallback={<Lonceng jumlah={0} />}><LoncengHidup u={u} /></Suspense>
         </div>
       </header>
       <main className="masuk relative -mt-14 space-y-4 px-4">{children}</main>

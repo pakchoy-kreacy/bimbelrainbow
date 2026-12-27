@@ -147,6 +147,7 @@ export default async function KelasAdmin({ searchParams }: { searchParams: Promi
 
                 <div className="space-y-2">
                   <h3 className="font-extrabold">Jadwal</h3>
+                  <p className="text-sm font-semibold text-muted">Berlaku untuk semua murid sesi ini. Jadwal anak yang berbeda diatur di <Link href="/admin/murid" className="font-black text-primary underline">Murid</Link>, tombol Jadwal les.</p>
                   {k.jadwal.length === 0 && <p className="text-sm font-semibold text-muted">Belum ada jadwal.</p>}
                   {k.jadwal.map((j) => (
                     <details key={j.id} className="rounded-2xl bg-white p-3">

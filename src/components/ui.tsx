@@ -38,18 +38,6 @@ export const HARI = ["", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "
 export const tglIndo = (t: string | Date) =>
   new Date(t).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" });
 
-export function Progress({ value, label }: { value: number; label?: string }) {
-  const v = Math.max(0, Math.min(100, value));
-  return (
-    <div>
-      {label && <div className="mb-1 flex justify-between text-sm font-semibold"><span>{label}</span><span>{v}%</span></div>}
-      <div className="h-4 overflow-hidden rounded-full bg-primary-soft" role="progressbar" aria-valuenow={v} aria-valuemin={0} aria-valuemax={100}>
-        <div className="h-full rounded-full bg-[linear-gradient(90deg,var(--sky-1),var(--primary))]" style={{ width: `${Math.max(v, 4)}%` }} />
-      </div>
-    </div>
-  );
-}
-
 export function Pilih({ anak, aktif, base }: { anak: { id: number; nama: string }[]; aktif: number; base: string }) {
   if (anak.length < 2) return null;
   return (

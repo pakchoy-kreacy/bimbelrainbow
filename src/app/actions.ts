@@ -2,6 +2,7 @@
 
 import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { getDb } from "@/db";
 import { AuthError, gantiPinSendiri, loginStaf, masukOrtu, type SessionUser } from "@/lib/auth-core";
 import { bacaExcel } from "@/lib/excel";
@@ -108,22 +109,14 @@ export async function modulAction(f: FormData) {
   });
 }
 
-export async function catatanAction(f: FormData) {
-  const kelasId = num(f, "kelasId");
-  await jalankan(`/tutor/kelas/${kelasId}?buka=${num(f, "muridId")}`, ["tutor", "admin"], async (u, db) => {
-    await d.tambahCatatan(db, u, num(f, "muridId"), str(f, "isi"));
-    return "Catatan tersimpan.";
-  });
-}
-
 export async function putuskanIzinAction(f: FormData) {
   await jalankan("/persetujuan", ["tutor", "admin"], async (u, db) => {
     const setuju = str(f, "keputusan") === "setuju";
     const iz = await d.putuskanIzin(db, u, num(f, "id"), setuju);
     const m = await d.getMurid(db, { ...u, role: "admin" }, iz.muridId);
-    await kirimPush(db, await idOrtuMurid(db, iz.muridId), {
+    after(async () => kirimPush(db, await idOrtuMurid(db, iz.muridId), {
       judul: `Izin ${m.nama} ${setuju ? "disetujui" : "ditolak"}`, isi: `${iz.jenis === "sakit" ? "Sakit" : "Izin"} tanggal ${iz.tanggal}`, url: `/izin?anak=${iz.muridId}`,
-    });
+    }));
     return setuju ? "Izin disetujui." : "Izin ditolak.";
   });
 }
@@ -138,9 +131,9 @@ export async function ajukanIzinAction(f: FormData) {
       muridId: anak, kelasId: num(f, "kelasId"), tanggal: str(f, "tanggal"), jenis, alasan: str(f, "alasan"),
     });
     const m = await d.getMurid(db, u, anak);
-    await kirimPush(db, await idTutorKelas(db, num(f, "kelasId")), {
+    after(async () => kirimPush(db, await idTutorKelas(db, num(f, "kelasId")), {
       judul: `Pengajuan ${jenis}: ${m.nama}`, isi: `Tanggal ${str(f, "tanggal")} · ${str(f, "alasan")}`, url: "/persetujuan",
-    });
+    }));
     return "Pengajuan terkirim, menunggu persetujuan tutor.";
   });
 }
@@ -161,7 +154,7 @@ export async function buktiAction(f: FormData) {
     await simpanBukti(nama, Buffer.from(await file.arrayBuffer()), file.type);
     await d.unggahBukti(db, u, num(f, "tagihanId"), nama);
     const m = await d.getMurid(db, u, anak);
-    await kirimPush(db, await idAdmin(db, u.cabangId), { judul: `Bukti bayar SPP: ${m.nama}`, isi: "Cek lalu tandai lunas.", url: "/admin/verifikasi" });
+    after(async () => kirimPush(db, await idAdmin(db, u.cabangId), { judul: `Bukti bayar SPP: ${m.nama}`, isi: "Cek lalu tandai lunas.", url: "/admin/verifikasi" }));
     return "Bukti terkirim, menunggu verifikasi admin.";
   });
 }
@@ -172,7 +165,7 @@ export async function pengumumanAction(f: FormData) {
   await jalankan("/pengumuman", ["tutor", "admin"], async (u, db) => {
     const k = num(f, "kelasId");
     await d.buatPengumuman(db, u, { judul: str(f, "judul"), isi: str(f, "isi"), kelasId: k > 0 ? k : null });
-    await kirimPush(db, await idOrtu(db, u.cabangId, k > 0 ? k : null), { judul: `Pengumuman: ${str(f, "judul")}`, isi: str(f, "isi").slice(0, 120), url: "/pengumuman" });
+    after(async () => kirimPush(db, await idOrtu(db, u.cabangId, k > 0 ? k : null), { judul: `Pengumuman: ${str(f, "judul")}`, isi: str(f, "isi").slice(0, 120), url: "/pengumuman" }));
     return "Pengumuman terkirim.";
   });
 }
@@ -220,6 +213,20 @@ export async function buatMuridAction(f: FormData) {
   });
 }
 
+export async function jadwalMuridAction(f: FormData) {
+  const id = num(f, "id");
+  await jalankan(`/admin/murid/jadwal?anak=${id}`, ["admin"], async (u, db) => {
+    if (str(f, "aksi") === "ikutSesi") {
+      const nama = await d.aturJadwalMurid(db, u, id, []);
+      return `Jadwal ${nama} kembali ikut jadwal sesi.`;
+    }
+    const daftar = f.getAll("pilih").map((i) => ({ hari: num(f, `hari_${i}`), jamMulai: str(f, `mulai_${i}`), jamSelesai: str(f, `selesai_${i}`) }));
+    if (!daftar.length) throw new d.RuleError("Centang minimal satu hari les.");
+    const nama = await d.aturJadwalMurid(db, u, id, daftar);
+    return `Jadwal ${nama} disimpan. Orang tuanya langsung melihat jadwal ini.`;
+  });
+}
+
 export async function arsipMuridAction(f: FormData) {
   await jalankan("/admin/murid", ["admin"], async (u, db) => {
     await d.arsipkanMurid(db, u, num(f, "id"));
@@ -253,7 +260,7 @@ export async function buatTagihanAction(f: FormData) {
     const n = await d.buatTagihan(db, u, {
       periode: str(f, "periode"), jumlah: num(f, "jumlah"), jatuhTempo: str(f, "jatuhTempo"),
     });
-    if (n) await kirimPush(db, await idOrtu(db, u.cabangId, null), { judul: "Tagihan SPP baru", isi: `SPP ${str(f, "periode")} sudah terbit. Bayar lewat QRIS di aplikasi.`, url: "/spp" });
+    if (n) after(async () => kirimPush(db, await idOrtu(db, u.cabangId, null), { judul: "Tagihan SPP baru", isi: `SPP ${str(f, "periode")} sudah terbit. Bayar lewat QRIS di aplikasi.`, url: "/spp" }));
     return `${n} tagihan dibuat.`;
   });
 }
@@ -275,11 +282,11 @@ export async function verifikasiAction(f: FormData) {
   await jalankan("/admin/verifikasi", ["admin"], async (u, db) => {
     const setuju = str(f, "keputusan") === "setuju";
     const t = await d.verifikasiPembayaran(db, u, num(f, "id"), setuju, str(f, "catatan") || undefined);
-    if (t) await kirimPush(db, await idOrtuMurid(db, t.muridId), {
+    if (t) after(async () => kirimPush(db, await idOrtuMurid(db, t.muridId), {
       judul: setuju ? "Pembayaran SPP lunas" : "Bukti bayar SPP perlu diperbaiki",
       isi: setuju ? `SPP ${t.periode} sudah diterima. Terima kasih.` : `Bukti SPP ${t.periode} ditolak${str(f, "catatan") ? `: ${str(f, "catatan")}` : ""}. Silakan unggah ulang.`,
       url: `/spp?anak=${t.muridId}`,
-    });
+    }));
     return setuju ? "Pembayaran diverifikasi: lunas." : "Bukti ditolak.";
   });
 }
@@ -415,9 +422,9 @@ export async function buatKegiatanAction(f: FormData) {
       judul: str(f, "judul"), jenis: str(f, "jenis") === "acara" ? "acara" : "harian", tanggal: str(f, "tanggal"),
       jam: str(f, "jam") || null, deskripsi: str(f, "deskripsi") || null, kelasId: k > 0 ? k : null,
     });
-    await kirimPush(db, await idOrtu(db, u.cabangId, k > 0 ? k : null), {
+    after(async () => kirimPush(db, await idOrtu(db, u.cabangId, k > 0 ? k : null), {
       judul: `${str(f, "jenis") === "acara" ? "Acara" : "Kegiatan"} baru: ${str(f, "judul")}`, isi: `Tanggal ${str(f, "tanggal")}${str(f, "jam") ? ` pukul ${str(f, "jam")}` : ""}`, url: "/activity",
-    });
+    }));
     return "Kegiatan ditambahkan. Orang tua melihatnya di Activity Time.";
   });
 }
@@ -484,7 +491,7 @@ export async function simpanBiodataAction(f: FormData) {
     if (u.role === "ortu") {
       const { idAdmin } = await import("@/lib/push");
       const m = await d.getMurid(db, u, anak);
-      await kirimPush(db, await idAdmin(db, u.cabangId), { judul: `Biodata ${m.nama} diisi`, isi: "Cek di menu Murid.", url: "/admin/murid" });
+      after(async () => kirimPush(db, await idAdmin(db, u.cabangId), { judul: `Biodata ${m.nama} diisi`, isi: "Cek di menu Murid.", url: "/admin/murid" }));
     }
     return "Biodata tersimpan. Terima kasih!";
   });

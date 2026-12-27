@@ -121,6 +121,7 @@ export default async function MuridPage({ searchParams }: { searchParams: SP }) 
                   <div className="grid grid-cols-2 gap-2">
                     <Link href={`/anak/${m.id}`} className="btn btn-soft btn-sm">Perkembangan</Link>
                     <Link href={`/biodata?anak=${m.id}`} className="btn btn-soft btn-sm">Biodata</Link>
+                    <Link href={`/admin/murid/jadwal?anak=${m.id}`} className="btn btn-soft btn-sm col-span-2"><Ikon n="kalender" className="h-5 w-5" /> Jadwal les</Link>
                   </div>
                   <form id={`ubah-${m.id}`} action={ubahNamaMuridAction} className="space-y-1">
                     <input type="hidden" name="id" value={m.id} />

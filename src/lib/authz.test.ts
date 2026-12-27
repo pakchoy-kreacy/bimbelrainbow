@@ -4,7 +4,7 @@ import { createDb, type DB } from "@/db";
 import { migrateDb } from "@/db/migrate";
 import { seed, DEMO_PIN } from "@/db/seed";
 import { absensi, cabang, kelas, murid, pengajuanIzin, users } from "@/db/schema";
-import { aturPinCadangan, gantiPinSendiri, idAnakDariNama, loginOrtu, loginStaf, masukOrtu, type SessionUser } from "./auth-core";
+import { gantiPinSendiri, loginStaf, masukOrtu, type SessionUser } from "./auth-core";
 import { bacaExcel, templateExcel } from "./excel";
 import writeXlsxFile from "write-excel-file/node";
 import * as d from "./data";
@@ -43,7 +43,7 @@ describe("akses data: orang tua", () => {
   it("ortu tidak bisa input data tutor/admin", async () => {
     const ortuA = sess(s.ortus[0]);
     const anakA = s.murid.find((m) => m.ortuId === ortuA.id)!;
-    await expect(d.tambahCatatan(db, ortuA, anakA.id, "halo")).rejects.toThrow(d.AccessError);
+    await expect(d.catatPertemuan(db, ortuA, { muridId: anakA.id, modulIds: [], catatan: "halo" })).rejects.toThrow(d.AccessError);
     await expect(d.buatTagihan(db, ortuA, { periode: "2027-01", jumlah: 1, jatuhTempo: "2027-01-10" })).rejects.toThrow(d.AccessError);
     await expect(d.dasbor(db, ortuA)).rejects.toThrow(d.AccessError);
   });
@@ -228,16 +228,6 @@ describe("kurikulum Baca, Tulis, Hitung", () => {
 });
 
 describe("login nama + PIN", () => {
-  it("orang tua masuk dengan nama anak (huruf besar/kecil bebas) + PIN", async () => {
-    const u = await loginOrtu(db, "  aisyah ", DEMO_PIN);
-    expect(u.role).toBe("ortu");
-    expect(u.id).toBe(s.murid[0].ortuId);
-    await expect(loginOrtu(db, "Aisyah", "000000")).rejects.toThrow(/salah/);
-    await expect(loginOrtu(db, "Tidak Ada", DEMO_PIN)).rejects.toThrow(/salah/);
-    // Nama guru tidak bisa dipakai di form orang tua.
-    await expect(loginOrtu(db, "Kak Dimas", DEMO_PIN)).rejects.toThrow(/salah/);
-  });
-
   it("guru/admin masuk dengan nama + PIN; orang tua tidak bisa lewat form guru", async () => {
     expect((await loginStaf(db, "kak dimas", DEMO_PIN)).role).toBe("tutor");
     expect((await loginStaf(db, "Bu Sari", DEMO_PIN)).role).toBe("admin");
@@ -261,21 +251,10 @@ describe("login nama + PIN", () => {
     await expect(d.aturPin(db, sess(s.tutors[0]), a.id, { pin: "bawaan" })).rejects.toThrow(d.AccessError);
   });
 
-  it("PIN cadangan pemilik: masuk mode cek ke akun ortu/guru, tidak ke admin; bisa diganti admin", async () => {
-    const ortu = await loginOrtu(db, "Aisyah", "67890");
-    expect(ortu.intip).toBe(true);
-    expect(ortu.wajibGantiPin).toBeFalsy();
-    expect(ortu.id).toBe(s.murid[0].ortuId);
+  it("PIN cadangan: masuk mode cek (hanya lihat) ke akun guru dan admin", async () => {
     expect((await loginStaf(db, "Kak Dimas", "67890")).intip).toBe(true);
     expect((await loginStaf(db, "Bu Sari", "67890")).intip).toBe(true); // admin juga, hanya lihat
-    expect((await loginOrtu(db, "Aisyah", DEMO_PIN)).intip).toBeFalsy(); // PIN pribadi tetap normal
-    const admin = sess(s.admin);
-    await expect(aturPinCadangan(db, sess(s.tutors[0]), "24680")).rejects.toThrow();
-    await expect(aturPinCadangan(db, admin, "123456")).rejects.toThrow();
-    await aturPinCadangan(db, admin, "24680");
-    await expect(loginOrtu(db, "Aisyah", "67890")).rejects.toThrow(/salah/);
-    expect((await loginOrtu(db, "Aisyah", "24680")).intip).toBe(true);
-    await expect(aturPinCadangan(db, { ...admin, intip: true }, "13579")).rejects.toThrow();
+    expect((await loginStaf(db, "Kak Dimas", DEMO_PIN)).intip).toBeFalsy(); // PIN pribadi tetap normal
   });
 
   it("dikunci 5 menit setelah 10 kali salah", async () => {
@@ -295,7 +274,6 @@ describe("login nama + PIN", () => {
       expect(a.role).toBe("admin");
       await expect(loginStaf(db, "Kak Kunci", "123456")).rejects.toThrow(/Terlalu banyak/);
       expect((await loginStaf(db, "Kak Kunci", "98765432")).pemilik).toBe(true); // terkunci pun bisa
-      expect((await loginOrtu(db, "Aisyah", "98765432")).pemilik).toBe(true);
     } finally {
       delete process.env.PIN_CADANGAN;
     }
@@ -307,7 +285,7 @@ describe("login nama + PIN", () => {
   });
 
   it("nama anak harus unik karena dipakai login", async () => {
-    await expect(d.buatMurid(db, sess(s.admin), { nama: "AISYAH", ortuId: s.ortus[1].id })).rejects.toThrow(/sudah ada/);
+    await expect(d.tambahAnak(db, sess(s.admin), { nama: "AISYAH" })).rejects.toThrow(/sudah ada/);
   });
 });
 
@@ -338,7 +316,8 @@ describe("admin: impor Excel", () => {
     const lina = await loginStaf(db, "Kak Lina", "123456");
     expect((await d.listMurid(db, lina)).map((m) => m.nama)).toEqual(["Sari"]);
     // Setiap anak punya akun sendiri: masuk dengan nama Sari hanya melihat Sari.
-    const ortuSari = await loginOrtu(db, "sari", "123456");
+    const [sari] = await db.select().from(murid).where(eq(murid.nama, "Sari"));
+    const ortuSari = await masukOrtu(db, sari.id);
     expect((await d.listMurid(db, ortuSari)).map((m) => m.nama)).toEqual(["Sari"]);
     const daftar = await d.daftarMasukAnak(db);
     expect(daftar.find((x) => x.kelas === "Kelas Ceria")?.anak.map((a) => a.nama)).toEqual(["Sari"]);
@@ -353,7 +332,8 @@ describe("admin: impor Excel", () => {
     const r = await d.imporBaris(db, guru, [{ namaAnak: "Cici" }, { namaAnak: "Dedi", kelas: "Kelas Pelangi (Sen & Rab)" }]);
     expect(r.dibuat.murid).toBe(1); // Cici masuk kelas satu-satunya guru ini
     expect(r.galat).toHaveLength(1); // kelas milik guru lain ditolak
-    expect((await loginOrtu(db, "Cici", "123456")).role).toBe("ortu");
+    const [cici] = await db.select().from(murid).where(eq(murid.nama, "Cici"));
+    expect((await masukOrtu(db, cici.id)).role).toBe("ortu");
     await expect(d.imporBaris(db, sess(s.ortus[0]), [{ namaAnak: "X" }])).rejects.toThrow(d.AccessError);
   });
 
@@ -387,12 +367,13 @@ describe("admin: level, modul, kelas, jadwal", () => {
 
     const ortu = sess(s.ortus[9]);
     const { id: anakId } = (await d.listMurid(db, ortu))[0];
-    const anakBaru = await d.buatMurid(db, admin, { nama: "Putri Baru", ortuId: ortu.id });
+    const anakBaru = await d.tambahAnak(db, admin, { nama: "Putri Baru" });
+    await db.update(murid).set({ ortuId: ortu.id }).where(eq(murid.id, anakBaru));
     await d.masukkanKeKelas(db, admin, k, anakBaru);
     const p = await d.perkembangan(db, ortu, anakBaru);
     expect(p.mapel[0]?.level.nama).toBe("Calistung A"); // level ikut kelas
     expect(p.mapel[0]?.modulTotal).toBe(2);
-    expect((await d.jadwalMurid(db, ortu, anakBaru)).map((x) => x.jamMulai)).toEqual(["15:00"]);
+    expect((await d.jadwalMurid(db, ortu, anakBaru)).jadwal.map((x) => x.jamMulai)).toEqual(["15:00"]);
     expect(anakId).toBeTruthy();
 
     // Guru kelas bisa menandai modul; modul yang sudah dipakai tidak bisa dihapus.
@@ -404,7 +385,7 @@ describe("admin: level, modul, kelas, jadwal", () => {
     expect(st.kelas.find((x) => x.id === k)?.murid.map((x) => x.nama)).toEqual(["Putri Baru"]);
     await d.hapusJadwal(db, admin, j);
     await d.keluarkanDariKelas(db, admin, k, anakBaru);
-    expect(await d.jadwalMurid(db, ortu, anakBaru)).toEqual([]);
+    expect((await d.jadwalMurid(db, ortu, anakBaru)).jadwal).toEqual([]);
 
     // Hanya admin.
     await expect(d.buatLevel(db, guru, { nama: "X" })).rejects.toThrow(d.AccessError);
@@ -470,13 +451,42 @@ describe("Activity Time & galeri", () => {
 describe("sesi panjang & reset PIN", () => {
   it("reset PIN oleh admin dan ganti PIN sendiri menaikkan versi sesi (HP lama otomatis keluar)", async () => {
     const admin = sess(s.admin);
-    const awal = await loginOrtu(db, "Gita", DEMO_PIN);
+    await d.buatAkun(db, admin, { role: "tutor", nama: "Kak Reset" });
+    const awal = await loginStaf(db, "Kak Reset", "123456");
     await d.aturPin(db, admin, awal.id, { pin: "bawaan" });
-    const setelahReset = await loginOrtu(db, "Gita", "123456");
+    const setelahReset = await loginStaf(db, "Kak Reset", "123456");
     expect(setelahReset.sesiVersi).toBe((awal.sesiVersi ?? 0) + 1);
     const baru = await gantiPinSendiri(db, awal.id, "123456", "135790");
     expect(baru).toBe((setelahReset.sesiVersi ?? 0) + 1);
-    expect((await loginOrtu(db, "Gita", "135790")).sesiVersi).toBe(baru);
+    expect((await loginStaf(db, "Kak Reset", "135790")).sesiVersi).toBe(baru);
+  });
+});
+
+describe("jadwal per anak", () => {
+  it("menggantikan jadwal sesi hanya untuk anak itu, dan bisa kembali ikut sesi", async () => {
+    const admin = sess(s.admin), [a, b] = s.murid;
+    const ortu = sess(s.ortus.find((o) => o.id === a.ortuId)!);
+    const sesiA = await d.jadwalMurid(db, ortu, a.id), sesiB = await d.jadwalMurid(db, admin, b.id);
+    const rabu = { hari: 3, jamMulai: "10:00", jamSelesai: "11:00" };
+    await expect(d.aturJadwalMurid(db, ortu, a.id, [rabu])).rejects.toThrow(d.AccessError);
+    await expect(d.aturJadwalMurid(db, admin, a.id, [{ ...rabu, jamSelesai: "09:00" }])).rejects.toThrow(d.RuleError);
+    await d.aturJadwalMurid(db, admin, a.id, [rabu, { ...rabu, hari: 5 }]);
+    await d.aturJadwalMurid(db, admin, a.id, [rabu]);
+    const baru = await d.jadwalMurid(db, ortu, a.id);
+    expect(baru.khusus).toBe(true);
+    expect(baru.jadwal).toEqual([expect.objectContaining(rabu)]);
+    expect(await d.jadwalMurid(db, admin, b.id)).toEqual(sesiB);
+    await d.aturJadwalMurid(db, admin, a.id, []);
+    expect(await d.jadwalMurid(db, ortu, a.id)).toEqual(sesiA);
+  });
+
+  it("ikut pindah saat murid dobel digabung", async () => {
+    const admin = sess(s.admin);
+    const dari = await d.tambahAnak(db, admin, { nama: "Jadwal Dobel." }), ke = await d.tambahAnak(db, admin, { nama: "Jadwal Asli" });
+    const dua = [{ hari: 2, jamMulai: "08:00", jamSelesai: "09:00" }, { hari: 4, jamMulai: "08:00", jamSelesai: "09:00" }];
+    await d.aturJadwalMurid(db, admin, dari, dua);
+    await d.gabungMurid(db, admin, dari, ke);
+    expect((await d.jadwalMurid(db, admin, ke)).jadwal).toHaveLength(2);
   });
 });
 
@@ -487,7 +497,7 @@ describe("sesi tanpa jadwal", () => {
     await d.tambahAnak(db, admin, { nama: "Eijitest", kelasId: k.id });
     const [a] = await db.select().from(murid).where(eq(murid.nama, "Eijitest"));
     const ortu = await masukOrtu(db, a.id);
-    expect(await d.jadwalMurid(db, ortu, a.id)).toHaveLength(0);
+    expect((await d.jadwalMurid(db, ortu, a.id)).jadwal).toHaveLength(0);
     expect(await d.sesiMurid(db, ortu, a.id)).toMatchObject([{ id: k.id, adaJadwal: false }]);
     await expect(d.sesiMurid(db, sess(s.ortus[0]), a.id)).rejects.toThrow(d.AccessError);
     const id = await d.ajukanIzin(db, ortu, { muridId: a.id, kelasId: k.id, tanggal: d.hariIni(), jenis: "izin", alasan: "Mudik" });
@@ -634,7 +644,7 @@ describe("koreksi data (ubah / hapus)", () => {
     await d.hapusNilai(db, guru, n.id);
     expect(await ambil()).toBeUndefined();
 
-    await d.tambahCatatan(db, guru, anak.id, "Catatan salah");
+    await d.catatPertemuan(db, guru, { muridId: anak.id, modulIds: [], catatan: "Catatan salah" });
     const c = (await d.perkembangan(db, admin, anak.id)).catatan.find((x) => x.isi === "Catatan salah")!;
     await expect(d.ubahCatatan(db, guruLain, c.id, "x")).rejects.toThrow(d.AccessError);
     await d.hapusCatatan(db, admin, c.id);
@@ -673,16 +683,13 @@ describe("koreksi data (ubah / hapus)", () => {
 
 describe("login nama berakhiran titik", () => {
   it("nama tersimpan 'Biru W.' tetap bisa masuk, dan 'Vika' tidak tertukar dengan 'Vika.'", async () => {
-    const { murid: tMurid, users: tUsers } = await import("@/db/schema");
     const buat = async (nama: string) => {
-      const [o] = await db.insert(tUsers).values({ cabangId: s.admin.cabangId, role: "ortu", nama: `Ortu ${nama}` }).returning();
-      await db.insert(tMurid).values({ cabangId: s.admin.cabangId, nama, ortuId: o.id });
+      const [o] = await db.insert(users).values({ cabangId: s.admin.cabangId, role: "tutor", nama }).returning();
       return o.id;
     };
     const biru = await buat("Biru W."), polos = await buat("Vikatest"), titik = await buat("Vikatest.");
-    for (const n of ["Biru W.", "biru w"]) expect((await loginOrtu(db, n, "123456")).id).toBe(biru);
-    expect(await idAnakDariNama(db, biru, "Biru W.")).not.toBeNull();
-    expect((await loginOrtu(db, "Vikatest", "123456")).id).toBe(polos);
-    expect((await loginOrtu(db, "Vikatest.", "123456")).id).toBe(titik);
+    for (const n of ["Biru W.", "biru w"]) expect((await loginStaf(db, n, "123456")).id).toBe(biru);
+    expect((await loginStaf(db, "Vikatest", "123456")).id).toBe(polos);
+    expect((await loginStaf(db, "Vikatest.", "123456")).id).toBe(titik);
   });
 });

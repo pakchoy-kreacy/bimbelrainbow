@@ -25,9 +25,9 @@ export default async function Beranda({ searchParams }: { searchParams: SP }) {
   const anak = await listMurid(db, u);
   const aktif = await pilihAnak(anak, sp.anak);
   const q = aktif ? `?anak=${aktif.id}` : "";
-  const [p, jadwal, tagihan, info] = aktif
+  const [p, { jadwal }, tagihan, info] = aktif
     ? await Promise.all([perkembangan(db, u, aktif.id), jadwalMurid(db, u, aktif.id), listTagihan(db, u, aktif.id), listPengumuman(db, u)])
-    : [null, [], [], []];
+    : [null, { jadwal: [] }, [], []];
 
   const belum = tagihan.filter((t) => t.status === "belum");
   const bio = aktif ? (await getBiodata(db, u, aktif.id)).terisi : null;
@@ -91,10 +91,10 @@ export default async function Beranda({ searchParams }: { searchParams: SP }) {
                 <div className="text-2xl font-black text-mint">{p.nilai[0]?.nilai ?? "-"}</div>
                 <div className="text-[0.72rem] font-bold text-muted">Nilai terakhir</div>
               </div>
-              <div className="rounded-2xl bg-pink-soft p-3">
+              <Link href={`/jadwal${q}`} className="rounded-2xl bg-pink-soft p-3 active:scale-95">
                 <div className="text-lg font-black leading-7 text-pink">{berikut ? HARI[berikut.hari] : "-"}</div>
                 <div className="text-[0.72rem] font-bold text-muted">{berikut ? `Les ${berikut.jamMulai}` : "Belum ada jadwal"}</div>
-              </div>
+              </Link>
             </div>
             {p.catatanTerbaru && (
               <Link href={`/anak/${p.murid.id}`} className="block rounded-2xl bg-bg p-3">

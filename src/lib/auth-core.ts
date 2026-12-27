@@ -98,15 +98,6 @@ async function cekDanMasuk(db: DB, kandidat: UserRow[], pin: string): Promise<Se
   throw gagal;
 }
 
-/** Admin mengganti PIN cadangan pemilik untuk cabangnya. */
-export async function aturPinCadangan(db: DB, admin: SessionUser, pinBaru: string) {
-  if (admin.role !== "admin" || admin.intip) throw new AuthError("Hanya admin.");
-  if (!/^\d{5,6}$/.test(pinBaru)) throw new AuthError("PIN cadangan harus 5-6 angka.");
-  if (pinBaru === PIN_BAWAAN) throw new AuthError("PIN cadangan tidak boleh sama dengan PIN awal 123456.");
-  await db.update(cabang).set({ pinCadanganHash: await hashPin(pinBaru), updatedAt: new Date() }).where(eq(cabang.id, admin.cabangId));
-  await db.insert(logAudit).values({ cabangId: admin.cabangId, userId: admin.id, aksi: "ganti_pin_cadangan", entitas: "cabang", entitasId: admin.cabangId });
-}
-
 const samaPersis = (kolom: AnyPgColumn, nama: string) => sql`lower(${kolom}) = ${nama.trim().toLowerCase()}`;
 /** Nama tersimpan bisa berakhiran titik ("Biru W."), jadi kedua sisi dirapikan sebelum dibandingkan. */
 const samaRapi = (kolom: AnyPgColumn, nama: string) =>
@@ -118,16 +109,6 @@ export async function masukOrtu(db: DB, muridId: number): Promise<SessionUser> {
     .where(and(eq(murid.id, muridId), eq(murid.aktif, true), eq(users.role, "ortu"), eq(users.aktif, true)));
   if (!r) throw new AuthError("Nama anak tidak ditemukan. Hubungi admin bimbel.");
   return { id: r.u.id, role: r.u.role, cabangId: r.u.cabangId, nama: r.u.nama, sesiVersi: r.u.sesiVersi };
-}
-
-/** Login orang tua dengan PIN, tidak dipakai di halaman masuk sejak PIN orang tua dihapus: nama anak (tanpa beda huruf besar/kecil) + PIN. */
-export async function loginOrtu(db: DB, namaAnak: string, pin: string): Promise<SessionUser> {
-  if (!normalNama(namaAnak) || !pin) throw new AuthError("Isi nama anak dan PIN.");
-  const cari = (syarat: SQL) => db.select().from(users).where(and(eq(users.role, "ortu"), inArray(users.id,
-    db.select({ id: murid.ortuId }).from(murid).where(and(eq(murid.aktif, true), syarat)))));
-  // Nama persis didahulukan agar "Vika" dan "Vika." tidak tertukar.
-  const persis = await cari(samaPersis(murid.nama, namaAnak));
-  return cekDanMasuk(db, persis.length ? persis : await cari(samaRapi(murid.nama, namaAnak)), pin);
 }
 
 /** Login tutor/admin: nama + PIN. */
@@ -156,14 +137,6 @@ export async function namaStafLogin(db: DB) {
   const rows = await db.select({ nama: users.nama, role: users.role }).from(users)
     .where(and(inArray(users.role, ["tutor", "admin"]), eq(users.aktif, true)));
   return rows.sort((a, b) => (a.role === b.role ? a.nama.localeCompare(b.nama) : a.role === "admin" ? -1 : 1));
-}
-
-/** Id anak (milik orang tua ini) yang namanya dipakai untuk login. */
-export async function idAnakDariNama(db: DB, ortuId: number, namaAnak: string) {
-  const cari = (syarat: SQL) => db.select({ id: murid.id }).from(murid)
-    .where(and(eq(murid.ortuId, ortuId), eq(murid.aktif, true), syarat));
-  const m = (await cari(samaPersis(murid.nama, namaAnak)))[0] ?? (await cari(samaRapi(murid.nama, namaAnak)))[0];
-  return m?.id ?? null;
 }
 
 /** Nomor WhatsApp admin untuk tombol "Lupa PIN" di halaman masuk (nomor kantor bimbel, bukan data anak). */

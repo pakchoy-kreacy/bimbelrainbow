@@ -6,7 +6,7 @@
 import { and, asc, desc, eq, gte, inArray, lt, lte, sql, type SQL } from "drizzle-orm";
 import type { DB } from "@/db";
 import {
-  absensi, catatanTutor, jadwal, kelas, kelasMurid, kemajuanModul, levels, logAudit,
+  absensi, catatanTutor, jadwal, jadwalKhusus, kelas, kelasMurid, kemajuanModul, levels, logAudit,
   modul, murid, pembayaran, pengajuanIzin, pengumuman, pengumumanDibaca, tagihan,
   tesNilai, users, kegiatan, galeriFoto, muridLevel, biodataMurid,
 } from "@/db/schema";
@@ -111,68 +111,100 @@ async function aturLevelAnak(db: DB, cabangId: number, muridId: number, levelId:
 
 const urutMapel = (m: string) => { const i = ["Baca", "Tulis", "Hitung"].indexOf(m); return i < 0 ? 9 : i; };
 
-export async function perkembangan(db: DB, u: SessionUser, muridId: number) {
-  const m = await getMurid(db, u, muridId);
+/** Progres banyak anak sekaligus: jumlah query tetap, berapa pun jumlah anaknya. */
+export async function progresMurid(db: DB, u: SessionUser, muridIds: number[]) {
+  if (!muridIds.length) return [];
   const bulan = hariIni().slice(0, 7);
-  const [th, bl] = bulan.split("-").map(Number);
-  const bulanDepan = bl === 12 ? `${th + 1}-01-01` : `${th}-${String(bl + 1).padStart(2, "0")}-01`;
-  const [lvAnak, semuaLevel, selesai, nilai, abs, catatan] = await Promise.all([
-    levelAnak(db, [m.id]),
-    db.select().from(levels).where(eq(levels.cabangId, m.cabangId)).orderBy(asc(levels.urutan)),
-    db.select({ modulId: kemajuanModul.modulId }).from(kemajuanModul).where(eq(kemajuanModul.muridId, m.id)),
-    db.select({ id: tesNilai.id, judul: tesNilai.judul, tanggal: tesNilai.tanggal, nilai: tesNilai.nilai, levelId: tesNilai.levelId })
-      .from(tesNilai).where(eq(tesNilai.muridId, m.id)).orderBy(desc(tesNilai.tanggal), desc(tesNilai.id)),
-    db.select({ status: absensi.status }).from(absensi).where(and(
-      eq(absensi.muridId, m.id), gte(absensi.tanggal, bulan + "-01"), lt(absensi.tanggal, bulanDepan))),
-    db.select({ id: catatanTutor.id, tutorId: catatanTutor.tutorId, isi: catatanTutor.isi, tanggal: catatanTutor.tanggal, tutor: users.nama }).from(catatanTutor)
-      .innerJoin(users, eq(users.id, catatanTutor.tutorId)).where(eq(catatanTutor.muridId, m.id))
-      .orderBy(desc(catatanTutor.tanggal), desc(catatanTutor.id)).limit(20),
+  const [anak, lvAnak, semuaLevel, semuaModul, selesai, nilai, abs] = await Promise.all([
+    db.select().from(murid).where(and(muridScope(db, u), inArray(murid.id, muridIds))).orderBy(asc(murid.nama)),
+    levelAnak(db, muridIds),
+    daftarLevel(db, u),
+    db.select().from(modul).where(and(eq(modul.cabangId, u.cabangId), inArray(modul.levelId,
+      db.select({ id: muridLevel.levelId }).from(muridLevel).where(inArray(muridLevel.muridId, muridIds))))).orderBy(asc(modul.urutan)),
+    db.select({ muridId: kemajuanModul.muridId, modulId: kemajuanModul.modulId }).from(kemajuanModul).where(inArray(kemajuanModul.muridId, muridIds)),
+    db.select({ id: tesNilai.id, muridId: tesNilai.muridId, judul: tesNilai.judul, tanggal: tesNilai.tanggal, nilai: tesNilai.nilai, levelId: tesNilai.levelId })
+      .from(tesNilai).where(inArray(tesNilai.muridId, muridIds)).orderBy(desc(tesNilai.tanggal), desc(tesNilai.id)),
+    db.select({ muridId: absensi.muridId, status: absensi.status }).from(absensi).where(and(
+      inArray(absensi.muridId, muridIds), gte(absensi.tanggal, bulan + "-01"), lt(absensi.tanggal, awalBulanBerikut(bulan)))),
   ]);
-  const idLevel = lvAnak.map((x) => x.levelId);
-  const modulLevel = idLevel.length
-    ? await db.select().from(modul).where(inArray(modul.levelId, idLevel)).orderBy(asc(modul.urutan)) : [];
-  const selesaiSet = new Set(selesai.map((x) => x.modulId));
-  const hadir = abs.filter((a) => a.status === "hadir").length;
-  const alfa = abs.filter((a) => a.status === "alfa").length;
-  const kehadiranBulanIni = hadir + alfa ? Math.round((hadir / (hadir + alfa)) * 100) : null;
   const namaLevel = new Map(semuaLevel.map((l) => [l.id, l.nama]));
 
-  const mapel: ProgresMapel[] = lvAnak.map((x) => {
-    const level = semuaLevel.find((l) => l.id === x.levelId)!;
-    const urut = semuaLevel.filter((l) => l.mapel === level.mapel);
-    const mods = modulLevel.filter((md) => md.levelId === level.id).map((md) => ({ ...md, selesai: selesaiSet.has(md.id) }));
-    const nl = nilai.filter((n) => n.levelId === level.id);
-    const rata = nl.length ? Math.round(nl.reduce((a, n) => a + n.nilai, 0) / nl.length) : null;
-    const selesaiN = mods.filter((md) => md.selesai).length;
+  return anak.map((m) => {
+    const selesaiSet = new Set(selesai.filter((x) => x.muridId === m.id).map((x) => x.modulId));
+    const nilaiAnak = nilai.filter((n) => n.muridId === m.id);
+    const absAnak = abs.filter((a) => a.muridId === m.id);
+    const hadir = absAnak.filter((a) => a.status === "hadir").length;
+    const alfa = absAnak.filter((a) => a.status === "alfa").length;
+    const kehadiranBulanIni = hadir + alfa ? Math.round((hadir / (hadir + alfa)) * 100) : null;
+    const mapel: ProgresMapel[] = lvAnak.filter((x) => x.muridId === m.id).map((x) => {
+      const level = semuaLevel.find((l) => l.id === x.levelId)!;
+      const urut = semuaLevel.filter((l) => l.mapel === level.mapel);
+      const mods = semuaModul.filter((md) => md.levelId === level.id).map((md) => ({ ...md, selesai: selesaiSet.has(md.id) }));
+      const nl = nilaiAnak.filter((n) => n.levelId === level.id);
+      const rata = nl.length ? Math.round(nl.reduce((a, n) => a + n.nilai, 0) / nl.length) : null;
+      const selesaiN = mods.filter((md) => md.selesai).length;
+      return {
+        mapel: level.mapel, level, levelBerikut: urut[urut.findIndex((l) => l.id === level.id) + 1] ?? null,
+        modul: mods, modulSelesai: selesaiN, modulTotal: mods.length, rataNilai: rata, jumlahTes: nl.length,
+        layakNaik: mods.length > 0 && selesaiN === mods.length && (rata ?? 0) >= level.nilaiMin && (kehadiranBulanIni ?? 0) >= level.hadirMin,
+      };
+    }).sort((a, b) => urutMapel(a.mapel) - urutMapel(b.mapel));
     return {
-      mapel: level.mapel, level, levelBerikut: urut[urut.findIndex((l) => l.id === level.id) + 1] ?? null,
-      modul: mods, modulSelesai: selesaiN, modulTotal: mods.length, rataNilai: rata, jumlahTes: nl.length,
-      layakNaik: mods.length > 0 && selesaiN === mods.length && (rata ?? 0) >= level.nilaiMin && (kehadiranBulanIni ?? 0) >= level.hadirMin,
+      murid: m, mapel, kehadiranBulanIni,
+      nilai: nilaiAnak.map((n) => ({ ...n, level: n.levelId ? namaLevel.get(n.levelId) ?? null : null })),
     };
-  }).sort((a, b) => urutMapel(a.mapel) - urutMapel(b.mapel));
+  });
+}
 
-  return {
-    murid: m,
-    mapel,
-    nilai: nilai.map((n) => ({ ...n, level: n.levelId ? namaLevel.get(n.levelId) ?? null : null })),
-    kehadiranBulanIni,
-    catatanTerbaru: catatan[0] ?? null,
-    catatan,
-  };
+/** Progres satu anak beserta catatan guru. */
+export async function perkembangan(db: DB, u: SessionUser, muridId: number) {
+  const [[p], catatan] = await Promise.all([
+    progresMurid(db, u, [muridId]),
+    db.select({ id: catatanTutor.id, tutorId: catatanTutor.tutorId, isi: catatanTutor.isi, tanggal: catatanTutor.tanggal, tutor: users.nama }).from(catatanTutor)
+      .innerJoin(users, eq(users.id, catatanTutor.tutorId)).where(eq(catatanTutor.muridId, muridId))
+      .orderBy(desc(catatanTutor.tanggal), desc(catatanTutor.id)).limit(20),
+  ]);
+  if (!p) throw new AccessError("Data murid tidak ditemukan.");
+  return { ...p, catatan, catatanTerbaru: catatan[0] ?? null };
 }
 
 // ---------- F4 Jadwal ----------
 
+/** Jadwal les seorang anak: jadwal khususnya bila ada, selain itu jadwal sesinya. */
 export async function jadwalMurid(db: DB, u: SessionUser, muridId: number) {
   await getMurid(db, u, muridId);
-  return db.select({
-    hari: jadwal.hari, jamMulai: jadwal.jamMulai, jamSelesai: jadwal.jamSelesai,
-    kelas: kelas.nama, tutor: users.nama,
-  }).from(kelasMurid)
-    .innerJoin(kelas, eq(kelas.id, kelasMurid.kelasId))
-    .innerJoin(jadwal, eq(jadwal.kelasId, kelas.id))
-    .innerJoin(users, eq(users.id, kelas.tutorId))
-    .where(eq(kelasMurid.muridId, muridId)).orderBy(asc(jadwal.hari), asc(jadwal.jamMulai));
+  const [khusus, sesi, ikut] = await Promise.all([
+    db.select({ hari: jadwalKhusus.hari, jamMulai: jadwalKhusus.jamMulai, jamSelesai: jadwalKhusus.jamSelesai }).from(jadwalKhusus)
+      .where(eq(jadwalKhusus.muridId, muridId)).orderBy(asc(jadwalKhusus.hari), asc(jadwalKhusus.jamMulai)),
+    db.select({
+      hari: jadwal.hari, jamMulai: jadwal.jamMulai, jamSelesai: jadwal.jamSelesai,
+      kelas: kelas.nama, tutor: users.nama,
+    }).from(kelasMurid)
+      .innerJoin(kelas, eq(kelas.id, kelasMurid.kelasId))
+      .innerJoin(jadwal, eq(jadwal.kelasId, kelas.id))
+      .innerJoin(users, eq(users.id, kelas.tutorId))
+      .where(eq(kelasMurid.muridId, muridId)).orderBy(asc(jadwal.hari), asc(jadwal.jamMulai)),
+    db.select({ kelas: kelas.nama, tutor: users.nama }).from(kelasMurid)
+      .innerJoin(kelas, eq(kelas.id, kelasMurid.kelasId)).innerJoin(users, eq(users.id, kelas.tutorId))
+      .where(eq(kelasMurid.muridId, muridId)).orderBy(asc(kelas.nama)),
+  ]);
+  if (!khusus.length) return { khusus: false, jadwal: sesi };
+  const gabung = (x: string[]) => [...new Set(x)].join(", ");
+  const ket = { kelas: gabung(ikut.map((x) => x.kelas)), tutor: gabung(ikut.map((x) => x.tutor)) };
+  return { khusus: true, jadwal: khusus.map((j) => ({ ...j, ...ket })) };
+}
+
+/** Ganti seluruh jadwal khusus seorang anak. Daftar kosong = ikut jadwal sesi lagi. */
+export async function aturJadwalMurid(db: DB, u: SessionUser, muridId: number, daftar: { hari: number; jamMulai: string; jamSelesai: string }[]) {
+  butuhPeran(u, "admin");
+  const m = await getMurid(db, u, muridId);
+  daftar.forEach(cekJadwal);
+  const lama = await db.select({ id: jadwalKhusus.id }).from(jadwalKhusus).where(eq(jadwalKhusus.muridId, m.id));
+  // Yang baru disimpan dulu, baru yang lama dihapus: bila koneksi putus, jadwal anak tidak hilang.
+  if (daftar.length) await db.insert(jadwalKhusus).values(daftar.map((j) => ({ muridId: m.id, hari: j.hari, jamMulai: j.jamMulai, jamSelesai: j.jamSelesai })));
+  if (lama.length) await db.delete(jadwalKhusus).where(inArray(jadwalKhusus.id, lama.map((x) => x.id)));
+  await audit(db, u, "atur_jadwal_murid", "murid", m.id, { daftar });
+  return m.nama;
 }
 
 /** Semua sesi seorang anak, termasuk yang jadwalnya belum diisi admin. */
@@ -204,18 +236,18 @@ export async function simpanAbsensi(
   db: DB, u: SessionUser, kelasId: number, tanggal: string,
   entri: { muridId: number; status: "hadir" | "izin" | "sakit" | "alfa" }[],
 ) {
-  const k = await kelasKelolaan(db, u, kelasId);
   const anggota = new Set((await muridDiKelas(db, u, kelasId)).map((x) => x.id));
-  for (const e of entri) {
-    if (!anggota.has(e.muridId)) throw new AccessError("Murid bukan anggota sesi ini.");
-    await db.insert(absensi).values({
+  if (entri.some((e) => !anggota.has(e.muridId))) throw new AccessError("Murid bukan anggota sesi ini.");
+  // Satu perintah untuk semua murid: tersimpan semua atau tidak sama sekali.
+  if (entri.length) {
+    await db.insert(absensi).values(entri.map((e) => ({
       cabangId: u.cabangId, muridId: e.muridId, kelasId, tanggal, status: e.status, dicatatOleh: u.id,
-    }).onConflictDoUpdate({
+    }))).onConflictDoUpdate({
       target: [absensi.muridId, absensi.kelasId, absensi.tanggal],
-      set: { status: e.status, dicatatOleh: u.id, updatedAt: new Date() },
+      set: { status: sql`excluded.status`, dicatatOleh: u.id, updatedAt: new Date() },
     });
   }
-  await audit(db, u, "simpan_absensi", "kelas", k.id, { tanggal, jumlah: entri.length });
+  await audit(db, u, "simpan_absensi", "kelas", kelasId, { tanggal, jumlah: entri.length });
 }
 
 export async function simpanNilai(
@@ -244,16 +276,6 @@ export async function tandaiModulSelesai(db: DB, u: SessionUser, muridId: number
     cabangId: u.cabangId, muridId: m.id, modulId, tglSelesai: hariIni(),
   }).onConflictDoNothing();
   await audit(db, u, "modul_selesai", "murid", m.id, { modulId });
-}
-
-export async function tambahCatatan(db: DB, u: SessionUser, muridId: number, isi: string) {
-  butuhPeran(u, "tutor", "admin");
-  if (!isi.trim()) throw new RuleError("Catatan tidak boleh kosong.");
-  const m = await getMurid(db, u, muridId);
-  const [row] = await db.insert(catatanTutor).values({
-    cabangId: u.cabangId, muridId: m.id, tutorId: u.id, tanggal: hariIni(), isi: isi.trim(),
-  }).returning({ id: catatanTutor.id });
-  await audit(db, u, "tambah_catatan", "catatan_tutor", row.id);
 }
 
 // ---------- F5 Izin / sakit ----------
@@ -351,13 +373,9 @@ export async function buatTagihan(
   if (!Number.isInteger(p.jumlah) || p.jumlah <= 0) throw new RuleError("Jumlah tagihan tidak valid.");
   const semua = await listMurid(db, u);
   const target = p.muridIds ? semua.filter((m) => p.muridIds!.includes(m.id)) : semua;
-  let dibuat = 0;
-  for (const m of target) {
-    const r = await db.insert(tagihan).values({
-      cabangId: u.cabangId, muridId: m.id, periode: p.periode, jumlah: m.sppBulanan ?? p.jumlah, jatuhTempo: p.jatuhTempo,
-    }).onConflictDoNothing().returning({ id: tagihan.id });
-    dibuat += r.length;
-  }
+  const dibuat = target.length ? (await db.insert(tagihan).values(target.map((m) => ({
+    cabangId: u.cabangId, muridId: m.id, periode: p.periode, jumlah: m.sppBulanan ?? p.jumlah, jatuhTempo: p.jatuhTempo,
+  }))).onConflictDoNothing().returning({ id: tagihan.id })).length : 0;
   await audit(db, u, "buat_tagihan", "tagihan", null, { ...p, dibuat });
   return dibuat;
 }
@@ -590,35 +608,6 @@ async function namaAnakDipakai(db: DB, cabangId: number, nama: string) {
   return !!x;
 }
 
-export async function buatMurid(
-  db: DB, u: SessionUser,
-  p: { nama: string; tglLahir?: string | null; ortuId: number; kelasId?: number | null; levelId?: number | null },
-) {
-  butuhPeran(u, "admin");
-  const nama = normalNama(p.nama);
-  if (!nama) throw new RuleError("Nama murid wajib diisi.");
-  // Nama anak dipakai untuk login orang tua, jadi harus unik.
-  if (await namaAnakDipakai(db, u.cabangId, nama)) {
-    throw new RuleError(`Nama anak "${nama}" sudah ada. Tambahkan inisial, mis. "${nama} R.", karena nama dipakai untuk login.`);
-  }
-  const [ortu] = await db.select().from(users).where(and(
-    eq(users.id, p.ortuId), eq(users.cabangId, u.cabangId), eq(users.role, "ortu")));
-  if (!ortu) throw new AccessError("Orang tua tidak ditemukan.");
-  let levelId = p.levelId ?? null;
-  if (p.kelasId) {
-    const [k] = await db.select().from(kelas).where(and(eq(kelas.id, p.kelasId), eq(kelas.cabangId, u.cabangId)));
-    if (!k) throw new AccessError("Sesi tidak ditemukan.");
-    levelId ??= k.levelId;
-  }
-  const [row] = await db.insert(murid).values({
-    cabangId: u.cabangId, nama, tglLahir: p.tglLahir || null, ortuId: ortu.id, levelId,
-  }).returning({ id: murid.id });
-  if (p.kelasId) await db.insert(kelasMurid).values({ kelasId: p.kelasId, muridId: row.id });
-  if (levelId) await aturLevelAnak(db, u.cabangId, row.id, levelId);
-  await audit(db, u, "buat_murid", "murid", row.id);
-  return row.id;
-}
-
 export async function arsipkanMurid(db: DB, u: SessionUser, id: number) {
   butuhPeran(u, "admin");
   const m = await getMurid(db, u, id);
@@ -704,12 +693,6 @@ export async function imporBaris(db: DB, u: SessionUser, rows: BarisImpor[]) {
   }
   await audit(db, u, "impor_excel", "murid", null, { ...dibuat, galat: galat.length });
   return { dibuat, galat };
-}
-
-export async function daftarOrtu(db: DB, u: SessionUser) {
-  butuhPeran(u, "admin");
-  return db.select({ id: users.id, nama: users.nama, hp: users.hp }).from(users)
-    .where(and(eq(users.cabangId, u.cabangId), eq(users.role, "ortu"))).orderBy(asc(users.nama));
 }
 
 export async function infoCabang(db: DB, u: SessionUser) {
@@ -1550,6 +1533,7 @@ export async function gabungMurid(db: DB, u: SessionUser, dariId: number, keId: 
   await pindah("kelas_murid", ["kelas_id"]);
   await pindah("murid_level", ["mapel"]);
   await pindah("biodata_murid", ["*"]);
+  await pindah("jadwal_murid", ["*"]);
   // Tagihan: pindahkan yang periodenya belum ada di murid asli; sisanya dihapus beserta pembayarannya.
   await db.execute(sql`update tagihan set murid_id = ${ke.id} where murid_id = ${dari.id}
     and not exists (select 1 from tagihan x where x.murid_id = ${ke.id} and x.periode = tagihan.periode)`);

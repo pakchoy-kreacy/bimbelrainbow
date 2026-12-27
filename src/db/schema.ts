@@ -1,5 +1,5 @@
 import {
-  pgTable, pgEnum, serial, integer, text, boolean, date, timestamp, jsonb, unique,
+  pgTable, pgEnum, serial, integer, text, boolean, date, timestamp, jsonb, unique, index
 } from "drizzle-orm/pg-core";
 
 export const roleEnum = pgEnum("role", ["ortu", "tutor", "admin"]);
@@ -112,6 +112,16 @@ export const jadwal = pgTable("jadwal", {
   jamSelesai: text("jam_selesai").notNull(),
   ...stamps,
 });
+
+/** Jadwal khusus seorang anak. Bila ada isinya, jadwal sesi tidak dipakai untuk anak itu. */
+export const jadwalKhusus = pgTable("jadwal_murid", {
+  id: serial("id").primaryKey(),
+  muridId: integer("murid_id").notNull().references(() => murid.id, { onDelete: "cascade" }),
+  hari: integer("hari").notNull(), // 1=Senin ... 7=Minggu
+  jamMulai: text("jam_mulai").notNull(),
+  jamSelesai: text("jam_selesai").notNull(),
+  ...stamps,
+}, (t) => [index().on(t.muridId)]);
 
 export const kemajuanModul = pgTable("kemajuan_modul", {
   id: serial("id").primaryKey(),

@@ -2,10 +2,10 @@ import Link from "next/link";
 import { InputTanggal } from "@/components/input-tanggal";
 import { Kirim } from "@/components/kirim";
 import { notFound } from "next/navigation";
-import { pertemuanAction, absensiAction, buatMuridAction, catatanAction, imporAction, modulAction, naikLevelAction, nilaiAction } from "@/app/actions";
+import { pertemuanAction, absensiAction, buatMuridAction, imporAction, modulAction, naikLevelAction, nilaiAction } from "@/app/actions";
 import { PilihFile } from "@/components/pilih-file";
 import { getDb } from "@/db";
-import { AccessError, absensiTanggal, daftarLevel, hariIni, listKelas, muridDiKelas, perkembangan, silabus } from "@/lib/data";
+import { AccessError, absensiTanggal, hariIni, listKelas, muridDiKelas, progresMurid, silabus } from "@/lib/data";
 import { requireUser } from "@/lib/session";
 import { Flash, Title, type SP } from "@/components/ui";
 import { Ikon3D } from "@/components/ikon3d";
@@ -21,8 +21,8 @@ export default async function KelasPage({ params, searchParams }: { params: Prom
   const murid = kelas ? await muridDiKelas(db, u, kelasId).catch((e) => { if (e instanceof AccessError) return null; throw e; }) : null;
   if (!kelas || !murid) notFound();
   const tgl = /^\d{4}-\d{2}-\d{2}$/.test(sp.tgl ?? "") && !Number.isNaN(Date.parse(sp.tgl!)) ? sp.tgl! : hariIni();
-  const [absen, detail, semuaLevel, silabusAll] = await Promise.all([absensiTanggal(db, u, kelasId, tgl), Promise.all(murid.map((m) => perkembangan(db, u, m.id))), daftarLevel(db, u), silabus(db, u)]);
-  const mapelSemua = [...new Set(semuaLevel.map((l) => l.mapel))];
+  const [absen, detail, silabusAll] = await Promise.all([absensiTanggal(db, u, kelasId, tgl), progresMurid(db, u, murid.map((m) => m.id)), silabus(db, u)]);
+  const mapelSemua = [...new Set(silabusAll.map((l) => l.mapel))];
   return (
     <>
       <Title back={u.role === "admin" ? "/admin" : "/tutor"} ikon="pensil">{kelas.nama}</Title>
@@ -152,7 +152,7 @@ export default async function KelasPage({ params, searchParams }: { params: Prom
                 <option value="" disabled>Pilih level</option>
                 {mapelSemua.map((mp) => (
                   <optgroup key={mp} label={mp}>
-                    {semuaLevel.filter((l) => l.mapel === mp).map((l) => <option key={l.id} value={l.id}>{l.nama}</option>)}
+                    {silabusAll.filter((l) => l.mapel === mp).map((l) => <option key={l.id} value={l.id}>{l.nama}</option>)}
                   </optgroup>
                 ))}
               </select>
