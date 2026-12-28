@@ -25,12 +25,11 @@ export default async function Beranda({ searchParams }: { searchParams: SP }) {
   const anak = await listMurid(db, u);
   const aktif = await pilihAnak(anak, sp.anak);
   const q = aktif ? `?anak=${aktif.id}` : "";
-  const [p, { jadwal }, tagihan, info] = aktif
-    ? await Promise.all([perkembangan(db, u, aktif.id), jadwalMurid(db, u, aktif.id), listTagihan(db, u, aktif.id), listPengumuman(db, u)])
-    : [null, { jadwal: [] }, [], []];
+  const [p, { jadwal }, tagihan, info, bio] = aktif
+    ? await Promise.all([perkembangan(db, u, aktif.id), jadwalMurid(db, u, aktif.id), listTagihan(db, u, aktif.id), listPengumuman(db, u), getBiodata(db, u, aktif.id)])
+    : [null, { jadwal: [] }, [], [], null];
 
   const belum = tagihan.filter((t) => t.status === "belum");
-  const bio = aktif ? (await getBiodata(db, u, aktif.id)).terisi : null;
   const infoBaru = info.filter((x) => !x.dibaca).length;
   const { hari, jam } = sekarangJakarta();
   const berikut = jadwal.find((j) => j.hari > hari || (j.hari === hari && j.jamMulai >= jam)) ?? jadwal[0];
@@ -110,7 +109,7 @@ export default async function Beranda({ searchParams }: { searchParams: SP }) {
 
       <Pilih anak={anak} aktif={aktif?.id ?? 0} base="/beranda" />
 
-      {aktif && !bio && (
+      {aktif && !bio?.terisi && (
         <Link href={`/biodata?anak=${aktif.id}`} className="flex items-center gap-3 rounded-[1.6rem] bg-sun p-4 shadow-[0_4px_0_var(--sun-dark)]">
           <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white/50"><Ikon3D n="catatan" size={34} /></span>
           <span className="flex-1">

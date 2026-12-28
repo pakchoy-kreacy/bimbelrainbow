@@ -80,6 +80,17 @@ export async function muridDiKelas(db: DB, u: SessionUser, kelasId: number) {
     .where(and(eq(kelasMurid.kelasId, kelasId), eq(murid.aktif, true))).orderBy(asc(murid.nama));
 }
 
+/** Jumlah murid aktif tiap sesi yang dipegang pengguna: kelasId -> jumlah. */
+export async function jumlahMuridKelas(db: DB, u: SessionUser) {
+  butuhPeran(u, "tutor", "admin");
+  const cond = [eq(kelas.cabangId, u.cabangId), eq(murid.aktif, true)];
+  if (u.role === "tutor") cond.push(eq(kelas.tutorId, u.id));
+  const r = await db.select({ id: kelas.id, n: sql<number>`count(*)::int` }).from(kelasMurid)
+    .innerJoin(kelas, eq(kelas.id, kelasMurid.kelasId)).innerJoin(murid, eq(murid.id, kelasMurid.muridId))
+    .where(and(...cond)).groupBy(kelas.id);
+  return new Map(r.map((x) => [x.id, x.n]));
+}
+
 // ---------- F3 Perkembangan anak ----------
 
 export type ProgresMapel = {

@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { compile } from "@tailwindcss/node";
 import { Scanner } from "@tailwindcss/oxide";
@@ -92,6 +92,14 @@ async function main() {
     if (r.selectors.length > 1) r.replaceWith(r.selectors.map((s) => r.clone({ selector: s })));
   });
   root.prepend(postcss.parse(`*,::before,::after{${awal.join(";")}}`));
+  // Browser lama menumpuk huruf pada font variabel, jadi di sini dipakai font terpisah per ketebalan.
+  mkdirSync(path.join(akar, "public/font-lama"), { recursive: true });
+  const huruf = [400, 700, 800, 900].map((t) => {
+    copyFileSync(path.join(akar, `node_modules/@fontsource/nunito/files/nunito-latin-${t}-normal.woff2`), path.join(akar, `public/font-lama/${t}.woff2`));
+    return `@font-face{font-family:"Nunito Lama";font-weight:${t};font-display:swap;src:url(/font-lama/${t}.woff2) format("woff2")}`;
+  });
+  root.walkDecls((d) => { d.value = d.value.replaceAll("var(--font-nunito)", '"Nunito Lama"'); });
+  root.prepend(postcss.parse(huruf.join("\n")));
   writeFileSync(path.join(akar, "public/lama.css"), root.toString());
   console.log("public/lama.css dibuat");
 }

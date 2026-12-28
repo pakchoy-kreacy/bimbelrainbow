@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { kecilkan } from "@/lib/kecilkan";
 import { fotoAnakAction } from "@/app/actions";
 
 /** Foto profil anak di beranda; ketuk untuk ganti. Foto diperkecil di HP sebelum dikirim. */
@@ -14,18 +15,10 @@ export function FotoAnak({ anakId, ada, versi, bisaUbah }: { anakId: number; ada
     if (!asli) return;
     setProses(true);
     try {
-      const bmp = await createImageBitmap(asli);
-      const s = Math.min(1, 640 / Math.max(bmp.width, bmp.height));
-      const c = document.createElement("canvas");
-      c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
-      c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
-      const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/jpeg", 0.85));
-      if (blob) {
-        const dt = new DataTransfer();
-        dt.items.add(new File([blob], "foto.jpg", { type: "image/jpeg" }));
-        input.current!.files = dt.files;
-      }
-    } catch { /* kirim file asli bila gagal diperkecil */ }
+      const dt = new DataTransfer();
+      dt.items.add(await kecilkan(asli, 640, 0.85));
+      input.current!.files = dt.files;
+    } catch { /* browser lama: kirim file asli */ }
     form.current?.requestSubmit();
   }
 

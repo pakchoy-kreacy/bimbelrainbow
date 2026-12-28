@@ -462,6 +462,17 @@ describe("sesi panjang & reset PIN", () => {
   });
 });
 
+describe("jumlah murid per sesi", () => {
+  it("sama dengan daftar murid, dan guru hanya melihat sesinya", async () => {
+    for (const u of [sess(s.admin), sess(s.tutors[0])]) {
+      const n = await d.jumlahMuridKelas(db, u), kelasSaya = await d.listKelas(db, u);
+      for (const k of kelasSaya) expect(n.get(k.id) ?? 0).toBe((await d.muridDiKelas(db, u, k.id)).length);
+      expect([...n.keys()].every((id) => kelasSaya.some((k) => k.id === id))).toBe(true);
+    }
+    await expect(d.jumlahMuridKelas(db, sess(s.ortus[0]))).rejects.toThrow(d.AccessError);
+  });
+});
+
 describe("jadwal per anak", () => {
   it("menggantikan jadwal sesi hanya untuk anak itu, dan bisa kembali ikut sesi", async () => {
     const admin = sess(s.admin), [a, b] = s.murid;

@@ -1,12 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource/nunito/400.css";
-import "@fontsource/nunito/700.css";
-import "@fontsource/nunito/800.css";
-import "@fontsource/nunito/900.css";
+import localFont from "next/font/local";
 import "./globals.css";
 import { SKRIP_BROWSER_LAMA } from "@/lib/browser-lama";
 import { RegisterSW } from "@/components/register-sw";
 import { InstallBanner } from "@/components/install-banner";
+
+const nunito = localFont({ src: "./font/nunito.woff2", weight: "200 1000", variable: "--font-nunito", display: "swap" });
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false }, // halaman masuk memuat nama anak, jangan masuk Google
@@ -21,7 +20,7 @@ export const viewport: Viewport = { themeColor: "#2f6bf0", width: "device-width"
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="id">
+    <html lang="id" className={nunito.variable}>
       <body className="min-h-dvh">
         <script dangerouslySetInnerHTML={{ __html: SKRIP_BROWSER_LAMA }} />
         {children}
