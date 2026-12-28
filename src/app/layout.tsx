@@ -4,6 +4,7 @@ import "@fontsource/nunito/700.css";
 import "@fontsource/nunito/800.css";
 import "@fontsource/nunito/900.css";
 import "./globals.css";
+import { SKRIP_BROWSER_LAMA } from "@/lib/browser-lama";
 import { RegisterSW } from "@/components/register-sw";
 import { InstallBanner } from "@/components/install-banner";
 
@@ -22,6 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="id">
       <body className="min-h-dvh">
+        <script dangerouslySetInnerHTML={{ __html: SKRIP_BROWSER_LAMA }} />
         {children}
         <RegisterSW />
         <InstallBanner />

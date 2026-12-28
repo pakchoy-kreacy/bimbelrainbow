@@ -65,7 +65,7 @@ export default async function MuridPage({ searchParams }: { searchParams: SP }) 
           <div><label className="label" htmlFor="kelasId">Sesi</label>
             <select id="kelasId" name="kelasId" className="input"><option value="0">Belum ada sesi</option>{kelas.map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}</select></div>
           <Kirim className="btn w-full">Tambah murid</Kirim>
-          <p className="text-sm font-semibold text-muted">Orang tua langsung bisa masuk: pilih sesi, pilih nama anak, tanpa PIN.</p>
+          <p className="text-sm font-semibold text-muted">Orang tua langsung bisa masuk: pilih nama anak, tanpa PIN.</p>
         </form>
       </details>
 

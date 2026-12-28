@@ -32,12 +32,11 @@ export default async function JadwalMurid({ searchParams }: { searchParams: SP }
         <input type="hidden" name="id" value={anak.id} />
         <ul className="divide-y divide-line">
           {baris.map((b, i) => (
-            <li key={i} className="group py-2">
+            <li key={i} className="flex flex-wrap items-center py-2">
               <input type="hidden" name={`hari_${i}`} value={b.hari} />
-              <label className="flex min-h-11 cursor-pointer items-center gap-2 font-black">
-                <input type="checkbox" name="pilih" value={i} defaultChecked={b.pilih} className="h-6 w-6 accent-primary" /> {b.nama}
-              </label>
-              <span className="hidden items-center gap-2 pb-1 group-has-[input:checked]:flex">
+              <input id={`pilih-${i}`} type="checkbox" name="pilih" value={i} defaultChecked={b.pilih} className="peer h-6 w-6 accent-primary" />
+              <label htmlFor={`pilih-${i}`} className="flex min-h-11 flex-1 cursor-pointer items-center pl-2 font-black">{b.nama}</label>
+              <span className="hidden w-full items-center gap-2 pb-1 peer-checked:flex">
                 <input type="time" name={`mulai_${i}`} defaultValue={b.mulai} aria-label={`Jam mulai ${b.nama}`} className="input min-w-0 flex-1 !px-3" />
                 <span aria-hidden>-</span>
                 <input type="time" name={`selesai_${i}`} defaultValue={b.selesai} aria-label={`Jam selesai ${b.nama}`} className="input min-w-0 flex-1 !px-3" />

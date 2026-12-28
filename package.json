@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "npm run css:lama && next build",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
@@ -15,7 +15,8 @@
     "db:jadwal-sesi": "tsx --env-file-if-exists=.env.local scripts/jadwal-sesi.ts",
     "db:impor-siswa": "tsx --env-file-if-exists=.env.local scripts/impor-siswa.ts",
     "db:seed": "tsx --env-file-if-exists=.env.local scripts/seed.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "css:lama": "tsx scripts/css-lama.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",
@@ -35,6 +36,8 @@
     "write-excel-file": "^4.1.1"
   },
   "devDependencies": {
+    "@tailwindcss/node": "4.3.3",
+    "@tailwindcss/oxide": "4.3.3",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22.20.7",
     "@types/react": "^19",
@@ -43,9 +46,14 @@
     "drizzle-kit": "^0.31.11",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "postcss": "^8.5.23",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^5.1.2"
-  }
+  },
+  "browserslist": [
+    "chrome >= 64",
+    "safari >= 12"
+  ]
 }

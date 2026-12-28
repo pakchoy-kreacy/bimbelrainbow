@@ -11,7 +11,6 @@ import { getUser, homeFor } from "@/lib/session";
 import { getDb } from "@/db";
 import { namaStafLogin, waAdminPublik } from "@/lib/auth-core";
 import { daftarMasukAnak } from "@/lib/data";
-import { PilihAnak } from "@/components/pilih-anak";
 
 type SP = Promise<{ err?: string; msg?: string; peran?: string }>;
 
@@ -65,7 +64,17 @@ export default async function Login({ searchParams }: { searchParams: SP }) {
                 </select>
               </div>
             ) : daftarAnak.length ? (
-              <PilihAnak data={daftarAnak} />
+              <div>
+                <label className="label" htmlFor="nama">Nama anak</label>
+                <select id="nama" name="anak" required defaultValue="" className="input">
+                  <option value="" disabled>Pilih nama anak</option>
+                  {daftarAnak.map((d) => (
+                    <optgroup key={d.kelas} label={d.kelas}>
+                      {d.anak.map((a) => <option key={a.id} value={a.id}>{a.nama}</option>)}
+                    </optgroup>
+                  ))}
+                </select>
+              </div>
             ) : (
               <p className="rounded-2xl bg-sun-soft p-4 font-bold">Data murid belum diisi. Hubungi admin bimbel.</p>
             )}
