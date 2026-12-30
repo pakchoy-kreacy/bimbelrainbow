@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "npm run css:lama && next build",
+    "vercel-build": "tsx scripts/migrasi-produksi.ts && npm run build",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
