@@ -700,3 +700,19 @@ export async function batalIzinAction(f: FormData) {
     return "Pengajuan dibatalkan.";
   });
 }
+
+// ---------- Pembukuan ----------
+
+export async function kasAction(f: FormData) {
+  const tanggal = str(f, "tanggal"), id = num(f, "id"), aksi = str(f, "aksi");
+  // Kembali ke bulan catatan itu, supaya hasilnya langsung terlihat.
+  const bulan = /^\d{4}-\d{2}/.test(tanggal) && aksi !== "hapus" ? tanggal.slice(0, 7) : str(f, "bulan");
+  await jalankan(`/admin/pembukuan?bulan=${encodeURIComponent(bulan)}`, ["admin"], async (u, db) => {
+    if (aksi === "hapus") { await d.hapusKas(db, u, id); return "Catatan dihapus."; }
+    const [jenis, kategori = ""] = str(f, "kategori").split(":");
+    const isi = { jenis, kategori, keterangan: str(f, "keterangan"), jumlah: rupiahKeAngka(str(f, "jumlah")), tanggal };
+    if (id) { await d.ubahKas(db, u, id, isi); return "Catatan diubah."; }
+    await d.catatKas(db, u, isi);
+    return jenis === "masuk" ? "Pemasukan dicatat." : "Pengeluaran dicatat.";
+  });
+}

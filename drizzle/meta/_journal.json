@@ -78,6 +78,13 @@
       "when": 1798358468508,
       "tag": "0010_minor_virginia_dare",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798624669091,
+      "tag": "0011_brown_brother_voodoo",
+      "breakpoints": true
     }
   ]
 }

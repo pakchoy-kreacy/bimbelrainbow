@@ -29,7 +29,7 @@ const NAV: Record<string, NavItem[]> = {
     { href: "/admin/kelas", label: "Sesi", icon: "sekolah" },
     { href: "/admin/murid", label: "Murid", icon: "anak" },
     { href: "/admin/tagihan", label: "SPP", icon: "uang" },
-    { href: "/profil", label: "Lainnya", icon: "lainnya", juga: ["/admin/akun", "/admin/pengaturan", "/admin/verifikasi", "/persetujuan", "/pengumuman", "/panduan", "/rekap", "/activity", "/galeri", "/tentang"] },
+    { href: "/profil", label: "Lainnya", icon: "lainnya", juga: ["/admin/pembukuan", "/admin/akun", "/admin/pengaturan", "/admin/verifikasi", "/persetujuan", "/pengumuman", "/panduan", "/rekap", "/activity", "/galeri", "/tentang"] },
   ],
 };
 

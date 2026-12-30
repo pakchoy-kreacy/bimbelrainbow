@@ -22,6 +22,7 @@ const ADMIN: Bagian[] = [
     "Awal bulan: buat tagihan SPP di menu SPP.",
     "Setiap hari: cek Dasbor. Bukti bayar yang masuk dicocokkan dengan mutasi rekening, lalu ketuk Lunas.",
     "Pembayaran tunai: menu SPP, ketuk Lunas tunai di nama murid.",
+    "Pengeluaran: menu Lainnya, Pembukuan, Tambah catatan. SPP yang lunas terhitung sendiri, jangan dicatat lagi.",
   ]},
 ];
 

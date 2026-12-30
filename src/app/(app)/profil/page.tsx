@@ -20,6 +20,7 @@ type Menu = { href: string; t: string; d: string; i: NamaIkon3D };
 
 const MENU_ADMIN: Menu[] = [
   { href: "/rekap", t: "Rekap bulanan", d: "Kehadiran, perkembangan, SPP; unduh Excel", i: "grafik" },
+  { href: "/admin/pembukuan", t: "Pembukuan", d: "Uang masuk, pengeluaran, dan sisa tiap bulan", i: "kartu" },
   { href: "/admin/pengaturan", t: "Pengaturan", d: "QRIS dan profil bimbel", i: "sekolah" },
   { href: "/admin/akun", t: "Akun & PIN", d: "Tambah guru/admin, reset PIN lupa", i: "kunci" },
   { href: "/admin/verifikasi", t: "Verifikasi bayar", d: "Cek bukti transfer orang tua", i: "centang" },

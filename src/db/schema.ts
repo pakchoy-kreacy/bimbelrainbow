@@ -204,6 +204,19 @@ export const pembayaran = pgTable("pembayaran", {
   ...stamps,
 });
 
+/** Pembukuan: uang keluar dan pemasukan di luar SPP. SPP lunas dihitung dari tabel pembayaran, tidak dicatat ulang di sini. */
+export const kas = pgTable("kas", {
+  id: serial("id").primaryKey(),
+  cabangId: integer("cabang_id").notNull().references(() => cabang.id),
+  jenis: text("jenis").notNull(), // masuk | keluar
+  kategori: text("kategori").notNull(),
+  keterangan: text("keterangan"),
+  jumlah: integer("jumlah").notNull(),
+  tanggal: date("tanggal").notNull(),
+  dicatatOleh: integer("dicatat_oleh").notNull().references(() => users.id),
+  ...stamps,
+}, (t) => [index().on(t.cabangId, t.tanggal)]);
+
 export const pengumuman = pgTable("pengumuman", {
   id: serial("id").primaryKey(),
   cabangId: integer("cabang_id").notNull().references(() => cabang.id),

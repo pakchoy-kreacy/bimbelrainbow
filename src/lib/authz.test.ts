@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { createDb, type DB } from "@/db";
 import { migrateDb } from "@/db/migrate";
 import { seed, DEMO_PIN } from "@/db/seed";
-import { absensi, cabang, kelas, murid, pengajuanIzin, users } from "@/db/schema";
+import { absensi, cabang, kelas, murid, pembayaran, pengajuanIzin, users } from "@/db/schema";
 import { gantiPinSendiri, loginStaf, masukOrtu, type SessionUser } from "./auth-core";
 import { bacaExcel, templateExcel } from "./excel";
 import writeXlsxFile from "write-excel-file/node";
@@ -702,5 +702,48 @@ describe("login nama berakhiran titik", () => {
     for (const n of ["Biru W.", "biru w"]) expect((await loginStaf(db, n, "123456")).id).toBe(biru);
     expect((await loginStaf(db, "Vikatest", "123456")).id).toBe(polos);
     expect((await loginStaf(db, "Vikatest.", "123456")).id).toBe(titik);
+  });
+});
+
+describe("pembukuan", () => {
+  const isi = { jenis: "keluar", kategori: "Gaji guru", keterangan: "Kak Dimas", jumlah: 500000, tanggal: "2031-03-31" };
+  it("hanya admin", async () => {
+    for (const u of [sess(s.ortus[0]), sess(s.tutors[0])]) {
+      await expect(d.pembukuan(db, u, "2031-03")).rejects.toThrow(d.AccessError);
+      await expect(d.catatKas(db, u, isi)).rejects.toThrow(d.AccessError);
+      await expect(d.ubahKas(db, u, 1, isi)).rejects.toThrow(d.AccessError);
+      await expect(d.hapusKas(db, u, 1)).rejects.toThrow(d.AccessError);
+    }
+  });
+  it("catat, ubah, hapus, dan hitung per bulan", async () => {
+    const a = sess(s.admin);
+    const id = await d.catatKas(db, a, isi);
+    await d.catatKas(db, a, { ...isi, jenis: "masuk", kategori: "Pendaftaran", jumlah: 800000, tanggal: "2031-03-01" });
+    await d.catatKas(db, a, { ...isi, tanggal: "2031-04-01" });
+    expect(await d.pembukuan(db, a, "2031-03")).toMatchObject({ masuk: 800000, keluar: 500000, sisa: 300000 });
+    await d.ubahKas(db, a, id, { ...isi, jumlah: 900000 });
+    expect((await d.pembukuan(db, a, "2031-03")).sisa).toBe(-100000);
+    const lain = { ...a, cabangId: a.cabangId + 999 };
+    await expect(d.ubahKas(db, lain, id, isi)).rejects.toThrow(d.AccessError);
+    await expect(d.hapusKas(db, lain, id)).rejects.toThrow(d.AccessError);
+    await d.hapusKas(db, a, id);
+    expect((await d.pembukuan(db, a, "2031-03")).keluar).toBe(0);
+    for (const x of [{ jumlah: 0 }, { jumlah: 1.5 }, { kategori: "Asal" }, { jenis: "x" }, { tanggal: "2031-99-99" }])
+      await expect(d.catatKas(db, a, { ...isi, ...x })).rejects.toThrow(d.RuleError);
+  });
+  it("SPP dihitung di bulan bayar (WIB), sekali per tagihan, dan hilang bila lunas dibatalkan", async () => {
+    const a = sess(s.admin);
+    await d.buatTagihan(db, a, { periode: "2032-01", jumlah: 250000, jatuhTempo: "2032-01-10" });
+    const t = (await d.listTagihan(db, a)).find((x) => x.periode === "2032-01")!;
+    await d.tandaiLunasManual(db, a, t.id);
+    // 31 Jan 2032 18.00 UTC = 1 Feb 01.00 WIB
+    await db.update(pembayaran).set({ diverifikasiAt: new Date("2032-01-31T18:00:00Z") }).where(eq(pembayaran.tagihanId, t.id));
+    await db.insert(pembayaran).values({ cabangId: a.cabangId, tagihanId: t.id, metode: "qris", status: "disetujui", diverifikasiAt: new Date("2032-02-05T03:00:00Z") });
+    expect((await d.pembukuan(db, a, "2032-01")).totalSpp).toBe(0);
+    const feb = await d.pembukuan(db, a, "2032-02");
+    expect(feb.totalSpp).toBe(t.jumlah);
+    expect(feb.spp[0].tanggal).toBe("2032-02-01");
+    await d.batalLunas(db, a, t.id);
+    expect((await d.pembukuan(db, a, "2032-02")).totalSpp).toBe(0);
   });
 });

@@ -8,7 +8,7 @@ import type { DB } from "@/db";
 import {
   absensi, catatanTutor, jadwal, jadwalKhusus, kelas, kelasMurid, kemajuanModul, levels, logAudit,
   modul, murid, pembayaran, pengajuanIzin, pengumuman, pengumumanDibaca, tagihan,
-  tesNilai, users, kegiatan, galeriFoto, muridLevel, biodataMurid,
+  tesNilai, users, kegiatan, galeriFoto, muridLevel, biodataMurid, kas,
 } from "@/db/schema";
 import { hashPin, normalisasiHp, normalNama, validPin, type SessionUser } from "./auth-core";
 
@@ -1727,4 +1727,67 @@ export async function batalIzin(db: DB, u: SessionUser, id: number) {
   const r = await db.delete(pengajuanIzin).where(and(eq(pengajuanIzin.id, id), eq(pengajuanIzin.status, "menunggu"))).returning({ id: pengajuanIzin.id });
   if (!r.length) throw new RuleError("Pengajuan sudah diputuskan guru, tidak bisa dibatalkan.");
   await audit(db, u, "batal_izin", "pengajuan_izin", id);
+}
+
+// ---------- Pembukuan ----------
+
+export const KATEGORI_KAS = {
+  keluar: ["Gaji guru", "Sewa tempat", "Listrik, air, internet", "Buku dan alat belajar", "Perlengkapan", "Konsumsi", "Acara", "Lain-lain"],
+  masuk: ["Pendaftaran", "Penjualan buku", "Seragam", "Donasi", "Lain-lain"],
+} as const;
+export type JenisKas = keyof typeof KATEGORI_KAS;
+type IsiKas = { jenis: string; kategori: string; keterangan?: string; jumlah: number; tanggal: string };
+
+/** Pembukuan satu bulan (YYYY-MM). SPP masuk di bulan pembayarannya disetujui, bukan bulan tagihannya. */
+export async function pembukuan(db: DB, u: SessionUser, bulan: string) {
+  butuhPeran(u, "admin");
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(bulan)) throw new RuleError("Bulan tidak valid.");
+  const awal = `${bulan}-01`, akhir = awalBulanBerikut(bulan);
+  const wib = (t: string) => new Date(`${t}T00:00:00+07:00`);
+  const [catatan, bayar] = await Promise.all([
+    db.select({ id: kas.id, jenis: kas.jenis, kategori: kas.kategori, keterangan: kas.keterangan, jumlah: kas.jumlah, tanggal: kas.tanggal })
+      .from(kas).where(and(eq(kas.cabangId, u.cabangId), gte(kas.tanggal, awal), lt(kas.tanggal, akhir))).orderBy(desc(kas.tanggal), desc(kas.id)),
+    db.select({ tagihanId: tagihan.id, murid: murid.nama, periode: tagihan.periode, jumlah: tagihan.jumlah, pada: pembayaran.diverifikasiAt })
+      .from(pembayaran).innerJoin(tagihan, eq(tagihan.id, pembayaran.tagihanId)).innerJoin(murid, eq(murid.id, tagihan.muridId))
+      .where(and(eq(pembayaran.cabangId, u.cabangId), eq(pembayaran.status, "disetujui"), eq(tagihan.status, "lunas"),
+        gte(pembayaran.diverifikasiAt, wib(awal)), lt(pembayaran.diverifikasiAt, wib(akhir)),
+        // Satu tagihan dihitung sekali walau ada dua pembayaran yang disetujui.
+        sql`not exists (select 1 from pembayaran p2 where p2.tagihan_id = ${pembayaran.tagihanId} and p2.status = 'disetujui' and p2.id < ${pembayaran.id})`))
+      .orderBy(asc(pembayaran.diverifikasiAt)),
+  ]);
+  const jumlah = (x: { jumlah: number }[]) => x.reduce((n, r) => n + r.jumlah, 0);
+  const spp = bayar.map((b) => ({ ...b, tanggal: b.pada!.toLocaleDateString("sv-SE", { timeZone: "Asia/Jakarta" }) }));
+  const totalSpp = jumlah(spp), masukLain = jumlah(catatan.filter((c) => c.jenis === "masuk")), keluar = jumlah(catatan.filter((c) => c.jenis === "keluar"));
+  return { catatan, spp, totalSpp, masukLain, masuk: totalSpp + masukLain, keluar, sisa: totalSpp + masukLain - keluar };
+}
+
+function cekKas(p: IsiKas) {
+  if (p.jenis !== "masuk" && p.jenis !== "keluar") throw new RuleError("Pilih jenis catatan dulu.");
+  if (!(KATEGORI_KAS[p.jenis] as readonly string[]).includes(p.kategori)) throw new RuleError("Pilih jenis catatan dulu.");
+  if (!Number.isInteger(p.jumlah) || p.jumlah <= 0 || p.jumlah > 2_000_000_000) throw new RuleError("Isi nominal dengan angka, misalnya 150000.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(p.tanggal) || Number.isNaN(Date.parse(p.tanggal))) throw new RuleError("Tanggal tidak valid.");
+  return { jenis: p.jenis, kategori: p.kategori, keterangan: p.keterangan?.trim().slice(0, 200) || null, jumlah: p.jumlah, tanggal: p.tanggal };
+}
+
+export async function catatKas(db: DB, u: SessionUser, p: IsiKas) {
+  butuhPeran(u, "admin");
+  const isi = cekKas(p);
+  const [r] = await db.insert(kas).values({ ...isi, cabangId: u.cabangId, dicatatOleh: u.id }).returning({ id: kas.id });
+  await audit(db, u, "catat_kas", "kas", r.id, isi);
+  return r.id;
+}
+
+export async function ubahKas(db: DB, u: SessionUser, id: number, p: IsiKas) {
+  butuhPeran(u, "admin");
+  const isi = cekKas(p);
+  const r = await db.update(kas).set({ ...isi, updatedAt: new Date() }).where(and(eq(kas.id, id), eq(kas.cabangId, u.cabangId))).returning({ id: kas.id });
+  if (!r.length) throw new AccessError("Catatan tidak ditemukan.");
+  await audit(db, u, "ubah_kas", "kas", id, isi);
+}
+
+export async function hapusKas(db: DB, u: SessionUser, id: number) {
+  butuhPeran(u, "admin");
+  const [r] = await db.delete(kas).where(and(eq(kas.id, id), eq(kas.cabangId, u.cabangId))).returning();
+  if (!r) throw new AccessError("Catatan tidak ditemukan.");
+  await audit(db, u, "hapus_kas", "kas", id, r);
 }
